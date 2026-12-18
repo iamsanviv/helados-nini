@@ -231,7 +231,38 @@ function goTo(y, color, from) {
   scrollToY(y, { duration: clamp(0.55 + (dist / innerHeight) * 0.3, 0.55, 1.2), easing: (t) => 1 - (1 - t) ** 3 });
 }
 const flavorY = (i) => stageTop() + (i + REST) * seg;
-function jumpTo(i, from) { goTo(flavorY(i), i >= 1 ? FLAVORS[i - 1].bg : HERO_BG, from); }
+// Saltos entre sabores dentro del escenario:
+//  · 1 o 2 sabores: transición normal (scroll suave, pasando por el sabor intermedio).
+//  · 3 o más: transición rápida directa al sabor elegido (sin pasar por los de en medio),
+//    o corte instantáneo si la dirección lleva ?salto=corte (para comparar).
+const JUMP_MODE = new URLSearchParams(location.search).get('salto') === 'corte' ? 'corte' : 'rapido';
+const JUMP_DUR = 0.75;
+const jump = { on: false };
+let stageS = 0; // posición visible del escenario (la que se está mostrando)
+function jumpTo(i, from) {
+  const s = rawS(), inStage = s > 0.02 && s < SEGS - 0.05 && stage.getBoundingClientRect().top <= 1;
+  if (!inStage || RM) return goTo(flavorY(i), i >= 1 ? FLAVORS[i - 1].bg : HERO_BG, from);
+  const st = stateAt(stageS), cur = st.t < 0.5 ? st.from : st.to, d = Math.abs(i - cur);
+  if (d === 0) return scrollToY(flavorY(i), { duration: 0.5 });
+  if (d <= 2) return scrollToY(flavorY(i), { duration: 0.75 + 0.35 * (d - 1), easing: (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2) });
+  scrollToY(flavorY(i), { immediate: true });
+  if (JUMP_MODE === 'corte') { snap.on = true; return; }
+  Object.assign(jump, { on: true, from: cur, to: i, sFrom: stageS, sTo: i + REST, t0: performance.now() });
+}
+// Estado que se dibuja en cada cuadro (scroll normal o salto rápido)
+function frameState(now, dt, sSm) {
+  if (jump.on) {
+    const k = clamp((now - jump.t0) / 1000 / JUMP_DUR, 0, 1);
+    if (k >= 1) { jump.on = false; snap.on = true; }
+    else {
+      const v = lerp(jump.sFrom, jump.sTo, easeIO(k));
+      stageS = v;
+      return { sSm: jump.sTo, st: { from: jump.from, to: jump.to, t: k }, v };
+    }
+  }
+  sSm = stepS(sSm, rawS(), dt); stageS = sSm;
+  return { sSm, st: stateAt(sSm), v: sSm };
+}
 
 // ---------- Capa DOM sincronizada con el escenario ----------
 const ui = { railDrag: false };
@@ -533,9 +564,9 @@ async function initGL(texImgs, maskImgs) {
     if (!running) return;
     const dt = clamp((now - last) / 1000, 0, 0.05); last = now;
     const time = now / 1000;
-    sSm = stepS(sSm, rawS(), dt);
-    const st = stateAt(sSm);
-    if (sSm !== lastApplied) { applyUI(st, sSm); lastApplied = sSm; }
+    const fs = frameState(now, dt, sSm); sSm = fs.sSm;
+    const st = fs.st;
+    if (jump.on || fs.v !== lastApplied) { applyUI(st, fs.v); lastApplied = jump.on ? -1 : fs.v; }
 
     ptr.x = lerp(ptr.x, ptr.tx, 1 - Math.exp(-dt * 4)); ptr.y = lerp(ptr.y, ptr.ty, 1 - Math.exp(-dt * 4));
     const pose = poseFor(st, P), sp = spinFor(st);
@@ -601,8 +632,8 @@ function initFallback(srcs) {
   const img = $('#fallbackImg'); let cur = -1, sSm = rawS(), last = performance.now();
   const loop = (now) => {
     const dt = clamp((now - last) / 1000, 0, 0.05); last = now;
-    sSm = stepS(sSm, rawS(), dt);
-    const st = stateAt(sSm); applyUI(st, sSm);
+    const fs = frameState(now, dt, sSm); sSm = fs.sSm;
+    const st = fs.st; applyUI(st, fs.v);
     const sp = spinFor(st), t = easeIO(st.t);
     if (sp.tex !== cur) { cur = sp.tex; img.src = srcs[cur]; img.alt = FLAVORS[cur].name; }
     const portrait = innerWidth / innerHeight < 0.9;
