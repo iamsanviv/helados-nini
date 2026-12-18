@@ -231,30 +231,19 @@ function goTo(y, color, from) {
   scrollToY(y, { duration: clamp(0.55 + (dist / innerHeight) * 0.3, 0.55, 1.2), easing: (t) => 1 - (1 - t) ** 3 });
 }
 const flavorY = (i) => stageTop() + (i + REST) * seg;
-// Saltos entre sabores dentro del escenario (riel): siempre transición rápida directa al sabor
-// elegido, esté al lado o lejos, sin pasar por los de en medio.
-const JUMP_DUR = 0.75;
-const jump = { on: false };
+// Saltos entre sabores dentro del escenario (riel): siempre corte instantáneo al sabor elegido,
+// esté al lado o lejos, sin pasar por los de en medio.
 let stageS = 0; // posición visible del escenario (la que se está mostrando)
 function jumpTo(i, from) {
   const s = rawS(), inStage = s > 0.02 && s < SEGS - 0.05 && stage.getBoundingClientRect().top <= 1;
-  if (!inStage || RM) return goTo(flavorY(i), i >= 1 ? FLAVORS[i - 1].bg : HERO_BG, from);
-  const st = stateAt(stageS), cur = st.t < 0.5 ? st.from : st.to, d = Math.abs(i - cur);
-  if (d === 0) return scrollToY(flavorY(i), { duration: 0.5 });
+  if (!inStage) return goTo(flavorY(i), i >= 1 ? FLAVORS[i - 1].bg : HERO_BG, from);
+  const st = stateAt(stageS), cur = st.t < 0.5 ? st.from : st.to;
+  if (i === cur) return scrollToY(flavorY(i), { duration: 0.5 });
   scrollToY(flavorY(i), { immediate: true });
-  Object.assign(jump, { on: true, from: cur, to: i, sFrom: stageS, sTo: i + REST, t0: performance.now() });
+  snap.on = true;
 }
-// Estado que se dibuja en cada cuadro (scroll normal o salto rápido)
+// Estado que se dibuja en cada cuadro
 function frameState(now, dt, sSm) {
-  if (jump.on) {
-    const k = clamp((now - jump.t0) / 1000 / JUMP_DUR, 0, 1);
-    if (k >= 1) { jump.on = false; snap.on = true; }
-    else {
-      const v = lerp(jump.sFrom, jump.sTo, easeIO(k));
-      stageS = v;
-      return { sSm: jump.sTo, st: { from: jump.from, to: jump.to, t: k }, v };
-    }
-  }
   sSm = stepS(sSm, rawS(), dt); stageS = sSm;
   return { sSm, st: stateAt(sSm), v: sSm };
 }
@@ -564,7 +553,7 @@ async function initGL(texImgs, maskImgs) {
     const time = now / 1000;
     const fs = frameState(now, dt, sSm); sSm = fs.sSm;
     const st = fs.st;
-    if (jump.on || fs.v !== lastApplied) { applyUI(st, fs.v); lastApplied = jump.on ? -1 : fs.v; }
+    if (fs.v !== lastApplied) { applyUI(st, fs.v); lastApplied = fs.v; }
 
     ptr.x = lerp(ptr.x, ptr.tx, 1 - Math.exp(-dt * 4)); ptr.y = lerp(ptr.y, ptr.ty, 1 - Math.exp(-dt * 4));
     const pose = poseFor(st, P), sp = spinFor(st);
