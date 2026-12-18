@@ -33,6 +33,8 @@ const MAX_SPEED = 2.4;      // sabores por segundo, como máximo, en el escenari
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const MOBILE = matchMedia('(pointer: coarse)').matches || innerWidth < 700;
 const TAU = Math.PI * 2;
+const BODY_CY = 0.5 - (520 + 1139) / 2 / 1400;  // el vaso ocupa la misma caja en todas las fotos (y 520–1139 de 1400)
+const INV = new Set(['fresas-con-crema', 'salpicon']); // fotos con el palito hacia abajo
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -131,7 +133,7 @@ function buildContent() {
 
   const r = rng(21);
   $('#collage').innerHTML = FLAVORS.map((f, i) => `
-    <a class="ci" href="#sabor-${i + 1}" data-collage="${i + 1}" style="--sh:${f.c};--r:${((r() - 0.5) * 10).toFixed(1)}deg;--d:${(-i * 0.43).toFixed(2)}s" aria-label="Ver ${esc(f.name)} en 3D">
+    <a class="ci${INV.has(f.slug) ? ' inv' : ''}" href="#sabor-${i + 1}" data-collage="${i + 1}" style="--sh:${f.c};--r:${((r() - 0.5) * 10).toFixed(1)}deg;--d:${(-i * 0.43).toFixed(2)}s" aria-label="Ver ${esc(f.name)} en 3D">
       <span class="ci-in"><img src="${imgPath(f.slug)}" alt="Helado artesanal de ${esc(f.name)}" loading="lazy" decoding="async"><span class="ci-name">${esc(f.name)}</span></span>
     </a>`).join('');
   const words = ALL.map((n) => `<span>${esc(n)}</span>`).join('');
@@ -194,6 +196,14 @@ function stepS(cur, target, dt) {
 }
 
 // ---------- Transiciones: cortina de color para saltos largos ----------
+// Tras un salto, lo que quedó en pantalla aparece de una vez (sin esperar a la animación de scroll)
+function revealInView() {
+  const g = window.gsap; if (!g) return;
+  $$('.rv, .ci-in, .sec-head > *').forEach((el) => {
+    const r = el.getBoundingClientRect();
+    if (r.bottom > 0 && r.top < innerHeight && +getComputedStyle(el).opacity < 1) g.to(el, { y: 0, opacity: 1, scale: 1, duration: 0.5, ease: 'power2.out', overwrite: true, clearProps: 'transform,translate,rotate,scale,opacity' });
+  });
+}
 let teleporting = false;
 async function teleport(y, color = HERO_BG, from) {
   if (teleporting) return;
@@ -206,6 +216,8 @@ async function teleport(y, color = HERO_BG, from) {
   await wait(RM ? 0 : 430);
   scrollToY(y, { immediate: true });
   snap.on = true;
+  if (window.ScrollTrigger) window.ScrollTrigger.update();
+  revealInView();
   await wait(90);
   w.classList.remove('in'); w.classList.add('out');
   await wait(RM ? 0 : 560);
@@ -215,7 +227,7 @@ async function teleport(y, color = HERO_BG, from) {
 // Desplazamiento cercano: suave. Lejano (pasaría por muchos sabores): cortina de color.
 function goTo(y, color, from) {
   const dist = Math.abs(y - scrollY);
-  if (dist > innerHeight * 2.2 && !RM) return teleport(y, color, from);
+  if (dist > seg * 1.6 && !RM) return teleport(y, color, from);
   scrollToY(y, { duration: clamp(0.55 + (dist / innerHeight) * 0.3, 0.55, 1.2), easing: (t) => 1 - (1 - t) ** 3 });
 }
 const flavorY = (i) => stageTop() + (i + REST) * seg;
@@ -280,31 +292,35 @@ function applyUI(st, s) {
 
 // Riel: tocar o arrastrar con el dedo. El pulgar y el nombre siguen al dedo al instante;
 // el escenario los alcanza con un movimiento suave (velocidad limitada).
+// Riel: al tocar o arrastrar, el pulgar salta de sabor en sabor y muestra el nombre (sin mover la página).
+// Al soltar se viaja a ese sabor: si está cerca, con scroll suave; si está lejos, con la cortina de color.
 function initRail() {
   const rail = ui.rail, track = $('.rail-track', rail);
-  let lastF = 1;
-  const fAt = (y) => { const r = track.getBoundingClientRect(); return 1 + clamp((y - r.top) / r.height, 0, 1) * (N - 1); };
-  const go = (f) => {
-    lastF = f;
-    rail.style.setProperty('--p', ((f - 1) / (N - 1)).toFixed(4));
-    setRailLabel(Math.round(f));
-    scrollToY(flavorY(f), { immediate: true });
+  let pick = 1, startY = 0;
+  const iAt = (y) => { const r = track.getBoundingClientRect(); return 1 + Math.round(clamp((y - r.top) / r.height, 0, 1) * (N - 1)); };
+  const show = (i) => {
+    pick = i;
+    rail.style.setProperty('--p', ((i - 1) / (N - 1)).toFixed(4));
+    setRailLabel(i);
+    ui.ticks.forEach((b, k) => b.classList.toggle('pick', k + 1 === i));
   };
   rail.addEventListener('pointerdown', (e) => {
     if (e.button > 0) return;
     ui.railDrag = true; rail.setPointerCapture(e.pointerId); rail.classList.add('drag');
-    go(fAt(e.clientY)); e.preventDefault();
+    startY = e.clientY; show(iAt(e.clientY)); e.preventDefault();
   });
-  rail.addEventListener('pointermove', (e) => { if (ui.railDrag) go(fAt(e.clientY)); });
+  rail.addEventListener('pointermove', (e) => { if (ui.railDrag) { const i = iAt(e.clientY); if (i !== pick) show(i); } });
   const end = () => {
     if (!ui.railDrag) return;
     ui.railDrag = false; rail.classList.remove('drag');
-    scrollToY(flavorY(Math.round(lastF)), { duration: 0.5 });
+    ui.ticks.forEach((b) => b.classList.remove('pick'));
+    const t = $('.rail-thumb', rail).getBoundingClientRect();
+    jumpTo(pick, { x: t.left + t.width / 2, y: t.top + t.height / 2 });
   };
   rail.addEventListener('pointerup', end);
   rail.addEventListener('pointercancel', end);
   rail.addEventListener('lostpointercapture', end);
-  rail.addEventListener('click', (e) => { if (e.detail > 0) e.stopPropagation(); }, true); // el toque ya lo maneja el arrastre
+  rail.addEventListener('click', (e) => { if (e.detail > 0) { e.stopPropagation(); e.preventDefault(); } }, true); // el toque ya lo maneja el arrastre; el teclado sigue funcionando
 }
 
 // ---------- Puntero (inclinación suave con el mouse) ----------
@@ -320,8 +336,10 @@ function poses(visW, visH) {
     : { x: visW * 0.22, y: -visH * 0.02, s: fit(0.6, 0.36) };
   const show = portrait
     ? { x: 0, y: -visH * 0.05, s: fit(0.46, 0.8) }
-    : { x: 0, y: -visH * 0.03, s: fit(0.52, 0.55) };
-  return { hero, show };
+    : { x: 0, y: -visH * 0.07, s: fit(0.56, 0.58) };
+  // Las fotos normalizadas tienen el vaso en la misma caja: se ajusta escala y centro del vaso
+  const conv = (o) => ({ x: o.x, y: o.y - 0.2 * o.s, s: o.s * 1.2 });
+  return { hero: conv(hero), show: conv(show) };
 }
 function poseFor(st, P) {
   const p = (i) => (i === 0 ? P.hero : P.show);
@@ -378,8 +396,8 @@ async function initGL(texImgs, maskImgs) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, MOBILE ? 1.75 : 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = 0.95;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
@@ -398,7 +416,7 @@ async function initGL(texImgs, maskImgs) {
     const map = new THREE.Texture(img); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = aniso; map.needsUpdate = true;
     return new THREE.MeshStandardMaterial({ map, roughness: 0.5, metalness: 0 });
   });
-  const G = MOBILE ? 84 : 120;
+  const G = MOBILE ? 104 : 144;
   const build = makeBuilder();
   const built = new Array(N).fill(null), jobs = new Array(N);
   const ensure = (i) => (jobs[i] ||= build({ ...maskData(maskImgs[i]), G }).then((r) => {
@@ -416,7 +434,7 @@ async function initGL(texImgs, maskImgs) {
 
   const group = new THREE.Group(); scene.add(group);
   const spinner = new THREE.Group(); group.add(spinner);
-  const body = new THREE.Mesh(first.geo, mats[0]); spinner.add(body);
+  const body = new THREE.Mesh(first.geo, mats[0]); body.position.y = -BODY_CY; spinner.add(body);
 
   // Sombra suave
   const sc = document.createElement('canvas'); sc.width = sc.height = 128;
@@ -544,7 +562,7 @@ async function initGL(texImgs, maskImgs) {
     spinner.rotation.x = (Math.sin(time * 0.8) * 0.07 * idle + ptr.y * 0.18) * hands + user.rx;
     spinner.rotation.z = Math.sin(time * 0.45) * 0.05 * idle * hands;
 
-    shadow.position.set(pose.x, pose.y - pose.s * 0.58, -0.3);
+    shadow.position.set(pose.x, pose.y - pose.s * 0.3, -0.3);
     const ss = pose.s * (1.0 - bob * 2.5) * (1 - sp.dip);
     shadow.scale.set(ss * 1.0, ss * 0.42, 1);
     shadow.material.opacity = 0.85 - bob * 6;
@@ -559,7 +577,7 @@ async function initGL(texImgs, maskImgs) {
 
     // La pista "gira el helado" se ubica bajo el helado
     const ppu = ch / visH;
-    const hw = Math.max(0.5 * aspect, 0.3) * scl * ppu, hh = 0.5 * scl * ppu;
+    const hw = 0.31 * scl * ppu, hh = 0.23 * scl * ppu;
     const nx = (group.position.x / visW + 0.5) * cw - hw, ny = (0.5 - group.position.y / visH) * ch - hh;
     if (Math.abs(nx - gx) + Math.abs(ny - gy) + Math.abs(hw * 2 - gw) + Math.abs(hh * 2 - gh) > 1) {
       gx = nx; gy = ny; gw = hw * 2; gh = hh * 2;
@@ -588,7 +606,7 @@ function initFallback(srcs) {
     const sp = spinFor(st), t = easeIO(st.t);
     if (sp.tex !== cur) { cur = sp.tex; img.src = srcs[cur]; img.alt = FLAVORS[cur].name; }
     const portrait = innerWidth / innerHeight < 0.9;
-    const hp = portrait ? [0, 18, 0.62] : [22, 0, 1.05], sh = portrait ? [0, 1, 0.9] : [0, 4, 1.1];
+    const hp = portrait ? [0, 20, 0.72] : [22, 4, 1.2], sh = portrait ? [0, 6, 1.05] : [0, 8, 1.25];
     const a = st.from === 0 ? hp : sh, b = st.to === 0 ? hp : sh;
     const x = lerp(a[0], b[0], t), y = lerp(a[1], b[1], t), s = lerp(a[2], b[2], t) * (1 - sp.dip);
     const tm = now / 1000, idle = RM ? 0 : 1;
@@ -734,8 +752,9 @@ function initNav() {
     e.preventDefault();
     $('#nav').classList.remove('open');
     if (id === 'inicio') { goTo(0, HERO_BG, from); return; }
-    const y = el.getBoundingClientRect().top + scrollY - 70;
-    const sec = getComputedStyle(el).backgroundColor;
+    let top = 0; for (let n = el; n; n = n.offsetParent) top += n.offsetTop; // sin contar transformaciones de las animaciones
+    const y = top - (el.tagName === 'FORM' ? 92 : 70);
+    const sec = getComputedStyle(el.closest('section') || el).backgroundColor;
     goTo(y, sec && sec !== 'rgba(0, 0, 0, 0)' ? sec : '#fff6fb', from);
   });
   const nav = $('#nav');

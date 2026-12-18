@@ -4,7 +4,7 @@
 // (grosor ≈ 0.5); el palito y las pestañas del vaso quedan como láminas delgadas.
 (function (root) {
   'use strict';
-  const BODY_HALF = 0.25, BODY_ROUND = 0.075, STICK_HALF = 0.017, STICK_ROUND = 0.017;
+  const BODY_HALF = 0.23, BODY_ROUND = 0.075, STICK_HALF = 0.017, STICK_ROUND = 0.017;
   const WALL_ROWS = 10;
   const WALL_DEPTH = 0.5;   // cuánto "dobla" la foto hacia la pared (1 = el grosor real)
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
