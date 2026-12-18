@@ -231,11 +231,8 @@ function goTo(y, color, from) {
   scrollToY(y, { duration: clamp(0.55 + (dist / innerHeight) * 0.3, 0.55, 1.2), easing: (t) => 1 - (1 - t) ** 3 });
 }
 const flavorY = (i) => stageTop() + (i + REST) * seg;
-// Saltos entre sabores dentro del escenario:
-//  · 1 o 2 sabores: transición normal (scroll suave, pasando por el sabor intermedio).
-//  · 3 o más: transición rápida directa al sabor elegido (sin pasar por los de en medio),
-//    o corte instantáneo si la dirección lleva ?salto=corte (para comparar).
-const JUMP_MODE = new URLSearchParams(location.search).get('salto') === 'corte' ? 'corte' : 'rapido';
+// Saltos entre sabores dentro del escenario (riel): siempre transición rápida directa al sabor
+// elegido, esté al lado o lejos, sin pasar por los de en medio.
 const JUMP_DUR = 0.75;
 const jump = { on: false };
 let stageS = 0; // posición visible del escenario (la que se está mostrando)
@@ -244,9 +241,7 @@ function jumpTo(i, from) {
   if (!inStage || RM) return goTo(flavorY(i), i >= 1 ? FLAVORS[i - 1].bg : HERO_BG, from);
   const st = stateAt(stageS), cur = st.t < 0.5 ? st.from : st.to, d = Math.abs(i - cur);
   if (d === 0) return scrollToY(flavorY(i), { duration: 0.5 });
-  if (d <= 2) return scrollToY(flavorY(i), { duration: 0.75 + 0.35 * (d - 1), easing: (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2) });
   scrollToY(flavorY(i), { immediate: true });
-  if (JUMP_MODE === 'corte') { snap.on = true; return; }
   Object.assign(jump, { on: true, from: cur, to: i, sFrom: stageS, sTo: i + REST, t0: performance.now() });
 }
 // Estado que se dibuja en cada cuadro (scroll normal o salto rápido)
@@ -369,13 +364,16 @@ function poses(visW, visH) {
     ? { x: 0, y: -visH * 0.05, s: fit(0.46, 0.8) }
     : { x: 0, y: -visH * 0.07, s: fit(0.56, 0.58) };
   // Las fotos normalizadas tienen el vaso en la misma caja: se ajusta escala y centro del vaso
-  const conv = (o) => ({ x: o.x, y: o.y - 0.2 * o.s, s: o.s * 1.2 });
-  return { hero: conv(hero), show: conv(show) };
+  const conv = (o) => ({ x: o.x, y: o.y - 0.2 * o.s, s: o.s * 1.2, k: 0.3, u: o.s });
+  // Portada: Fresas con crema ocupa 869 de 1400 px de alto en su textura y su centro queda 0.0207
+  // por debajo del origen; se compensa para que se vea exactamente del tamaño de antes.
+  const heroFresas = (o) => ({ x: o.x, y: o.y + 0.0207 * (o.s / 0.6207), s: o.s / 0.6207, k: 0.58 * 0.6207, u: o.s });
+  return { hero: heroFresas(hero), show: conv(show) };
 }
 function poseFor(st, P) {
   const p = (i) => (i === 0 ? P.hero : P.show);
   const a = p(st.from), b = p(st.to), t = easeIO(st.t);
-  return { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), s: lerp(a.s, b.s, t) };
+  return { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), s: lerp(a.s, b.s, t), k: lerp(a.k, b.k, t), u: lerp(a.u, b.u, t) };
 }
 // Giro y sabor según el estado. Entre sabores el helado se encoge al girar
 // y el cambio ocurre cuando está pequeño y de canto.
@@ -586,29 +584,29 @@ async function initGL(texImgs, maskImgs) {
     const hands = user.drag || now - user.last < 1700 ? 0 : 1;
     const idle = RM ? 0 : 1;
     const bob = Math.sin(time * 1.5) * 0.035 * idle;
-    group.position.set(pose.x, pose.y + bob * pose.s + sp.dip * pose.s * 0.4, 0);
+    group.position.set(pose.x, pose.y + bob * pose.u + sp.dip * pose.u * 0.4, 0);
     const scl = pose.s * (1 - sp.dip);
     group.scale.setScalar(scl);
     spinner.rotation.y = (RM ? 0 : sp.rot) + (Math.sin(time * 0.55) * 0.5 * idle + ptr.x * 0.45) * hands + user.ry;
     spinner.rotation.x = (Math.sin(time * 0.8) * 0.07 * idle + ptr.y * 0.18) * hands + user.rx;
     spinner.rotation.z = Math.sin(time * 0.45) * 0.05 * idle * hands;
 
-    shadow.position.set(pose.x, pose.y - pose.s * 0.3, -0.3);
-    const ss = pose.s * (1.0 - bob * 2.5) * (1 - sp.dip);
+    shadow.position.set(pose.x, pose.y - pose.s * pose.k, -0.3);
+    const ss = pose.u * (1.0 - bob * 2.5) * (1 - sp.dip);
     shadow.scale.set(ss * 1.0, ss * 0.42, 1);
     shadow.material.opacity = 0.85 - bob * 6;
 
     for (let i = 0; i < DROPS; i++) {
       const d = dropData[i], a = d.a + time * d.sp * idle;
-      v3.set(pose.x + Math.cos(a) * d.r * pose.s * 0.95, pose.y + (d.y + Math.sin(time * 0.9 + d.ph) * 0.06) * pose.s, Math.sin(a) * d.r * pose.s * 0.7);
-      s3.setScalar(d.size * pose.s * (st.from === 0 && st.to === 0 ? 1 : 0.6));
+      v3.set(pose.x + Math.cos(a) * d.r * pose.u * 0.95, pose.y + (d.y + Math.sin(time * 0.9 + d.ph) * 0.06) * pose.u, Math.sin(a) * d.r * pose.u * 0.7);
+      s3.setScalar(d.size * pose.u * (st.from === 0 && st.to === 0 ? 1 : 0.6));
       m4.compose(v3, q4, s3); drops.setMatrixAt(i, m4);
     }
     drops.instanceMatrix.needsUpdate = true;
 
     // La pista "gira el helado" se ubica bajo el helado
     const ppu = ch / visH;
-    const hw = 0.31 * scl * ppu, hh = 0.23 * scl * ppu;
+    const hw = 0.31 * scl * ppu, hh = (pose.k - 0.07) * scl * ppu;
     const nx = (group.position.x / visW + 0.5) * cw - hw, ny = (0.5 - group.position.y / visH) * ch - hh;
     if (Math.abs(nx - gx) + Math.abs(ny - gy) + Math.abs(hw * 2 - gw) + Math.abs(hh * 2 - gh) > 1) {
       gx = nx; gy = ny; gw = hw * 2; gh = hh * 2;
@@ -637,7 +635,7 @@ function initFallback(srcs) {
     const sp = spinFor(st), t = easeIO(st.t);
     if (sp.tex !== cur) { cur = sp.tex; img.src = srcs[cur]; img.alt = FLAVORS[cur].name; }
     const portrait = innerWidth / innerHeight < 0.9;
-    const hp = portrait ? [0, 20, 0.72] : [22, 4, 1.2], sh = portrait ? [0, 6, 1.05] : [0, 8, 1.25];
+    const hp = portrait ? [0, 13, 1.0] : [22, -6, 1.69], sh = portrait ? [0, 6, 1.05] : [0, 8, 1.25];
     const a = st.from === 0 ? hp : sh, b = st.to === 0 ? hp : sh;
     const x = lerp(a[0], b[0], t), y = lerp(a[1], b[1], t), s = lerp(a[2], b[2], t) * (1 - sp.dip);
     const tm = now / 1000, idle = RM ? 0 : 1;
