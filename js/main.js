@@ -262,23 +262,26 @@ function wanted(s, cur) {
 }
 // Candado suave: un cambio por gesto. La inercia que sobra (dedo o rueda) no encadena más cambios;
 // la página se acomoda sola y el siguiente gesto vuelve a cambiar de inmediato.
-const gest = { used: false, settling: false };
+const gest = { used: false, settling: false, stepping: false };
 function newGesture() { gest.used = false; vis.hi = vis.lo = rawS(); }
-const visTarget = () => (vis.anim ? vis.anim.b : vis.cur);
+const visTarget = () => (vis.queue != null ? vis.queue : vis.anim ? vis.anim.b : vis.cur);
 function frameState(now) {
   const s = rawS();
-  if (snap.on || RM) { snap.on = false; vis.lock = null; gest.used = false; vis.cur = idxAt(s); vis.anim = null; vis.hi = vis.lo = s; }
+  if (snap.on || RM) { snap.on = false; vis.lock = null; vis.queue = null; gest.used = false; vis.cur = idxAt(s); vis.anim = null; vis.hi = vis.lo = s; }
   if (vis.lock !== null) { vis.hi = vis.lo = s; const v = restOf(vis.cur); stageS = v; return { sSm: v, st: { from: vis.cur, to: vis.cur, t: 0 }, v }; }
   if (!vis.anim) {
     vis.hi = Math.max(vis.hi, s); vis.lo = Math.min(vis.lo, s);
-    if (!gest.used && !gest.settling) {
+    if (!gest.used && !gest.settling && !gest.stepping) {
       const d = wanted(s, vis.cur);
       if (d !== vis.cur) { vis.anim = { a: vis.cur, b: d, t0: now }; gest.used = true; }
     }
   }
   if (vis.anim) {
     const { a, b, t0 } = vis.anim, k = clamp((now - t0) / 1000 / TR_DUR, 0, 1);
-    if (k >= 1) { vis.cur = b; vis.anim = null; vis.hi = vis.lo = s; }
+    if (k >= 1) {
+      vis.cur = b; vis.anim = null; vis.hi = vis.lo = s;
+      if (vis.queue != null) { const q = vis.queue; vis.queue = null; if (q !== b) vis.anim = { a: b, b: q, t0: now }; } // gesto rápido durante la transición
+    }
     else {
       const e = easeTr(k), v = lerp(restOf(a), restOf(b), e), p = easeIOinv(e);
       stageS = v;
@@ -294,7 +297,7 @@ function initSettle() {
   let idle = 0, touching = false;
   const settle = () => {
     if (touching || teleporting || ui.railDrag || RM) return;
-    if (vis.anim) { later(); return; } // espera a que termine la transición en curso
+    if (vis.anim || gest.stepping) { later(); return; } // espera a que termine la transición en curso
     const s = rawS();
     if (s > restOf(N) + TR_GATE || stage.getBoundingClientRect().bottom < innerHeight * 0.5) { newGesture(); return; } // ya saliendo del escenario
     const y = stageTop() + restOf(visTarget()) * seg;
@@ -319,6 +322,57 @@ function initSettle() {
   const up = () => { touching = false; later(); };
   addEventListener('touchend', up, { passive: true });
   addEventListener('touchcancel', up, { passive: true });
+}
+
+// Dentro del recorrido, cada gesto (dedo o rueda), corto o largo, pasa exactamente un helado, al instante.
+// El sitio toma el gesto: la inercia del iPhone ya no arrastra la página por debajo del helado.
+// En la portada hacia arriba y en el último helado hacia abajo el scroll vuelve a ser el normal.
+function stepTo(dir) {
+  const base = visTarget(), to = clamp(base + dir, 0, N);
+  if (to === base) return false;
+  gest.used = true; gest.settling = false; gest.stepping = true;
+  if (vis.anim) vis.queue = to; else { vis.lock = null; vis.anim = { a: vis.cur, b: to, t0: performance.now() }; }
+  const done = () => { gest.stepping = false; };
+  clearTimeout(gest.st); gest.st = setTimeout(done, 1400);
+  scrollToY(stageTop() + restOf(to) * seg, { duration: 0.6, easing: (t) => 1 - (1 - t) ** 3, onComplete: done });
+  return true;
+}
+function initSwipe() {
+  if (RM) return;
+  const inStage = () => stage.getBoundingClientRect().top <= 1 && rawS() <= restOf(N) + 0.12 && !teleporting;
+  const exits = (dir) => (dir > 0 && visTarget() === N) || (dir < 0 && visTarget() === 0);
+  // Dedo
+  let sy = 0, mode = 0, fired = false; // mode: 0 sin decidir, 1 lo maneja el sitio, 2 scroll normal
+  addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1 || e.target.closest('.rail')) { mode = 2; return; }
+    sy = e.touches[0].clientY; mode = 0; fired = false;
+  }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    if (mode === 2 || e.touches.length !== 1) return;
+    if (e.defaultPrevented) { mode = 2; return; } // está girando el helado con el dedo
+    const dy = sy - e.touches[0].clientY;
+    if (mode === 0) {
+      if (!inStage() || ui.railDrag) { mode = 2; return; }
+      if (dy !== 0 && exits(Math.sign(dy))) { mode = 2; return; }
+      mode = 1;
+    }
+    e.preventDefault();
+    if (!fired && Math.abs(dy) >= 18) fired = stepTo(Math.sign(dy)) || fired;
+  }, { passive: false });
+  // Rueda / trackpad: una pausa de 240 ms separa un gesto del siguiente (la inercia del trackpad cuenta como el mismo)
+  let acc = 0, last = 0, wFired = false;
+  addEventListener('wheel', (e) => {
+    if (e.ctrlKey || ui.railDrag) return;
+    const now = performance.now();
+    if (now - last > 240) { acc = 0; wFired = false; }
+    last = now;
+    const dir = Math.sign(e.deltaY);
+    if (!dir || !inStage()) return;
+    if (!wFired && exits(dir)) return; // salir del recorrido con scroll normal
+    e.preventDefault(); e.stopImmediatePropagation();
+    acc += e.deltaY;
+    if (!wFired && Math.abs(acc) >= 24) wFired = stepTo(Math.sign(acc));
+  }, { passive: false, capture: true });
 }
 
 // ---------- Capa DOM sincronizada con el escenario ----------
@@ -953,6 +1007,7 @@ function blockZoom() {
   initNav();
   initRail();
   initSettle();
+  initSwipe();
   initLeadForm();
   initPoints();
   applyUI(stateAt(rawS()), rawS());
