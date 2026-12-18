@@ -55,7 +55,11 @@ h1,h2,h3{margin:0;font-weight:800}
 .nav nav a{font:800 17px/1 var(--round);text-decoration:none;padding:12px 14px;border-radius:99px;transition:background .2s}
 .nav nav a:hover{background:rgba(255,255,255,.22)}
 .nav.solid nav a:hover{background:#ffe0ef}
-@media(max-width:760px){.nav nav{display:none}.nav .btn{margin-left:auto}.brand span{display:none}}
+@media(max-width:760px){.nav nav{display:none}.nav-cta{margin-left:auto}.brand span{display:none}}
+.nav-cta{position:relative;display:flex}
+/* "Conoce el proyecto" al pie del botón del menú: solo durante el recorrido de sabores (móvil) */
+.nav-sub{position:absolute;right:0;top:calc(100% + 8px);display:none;align-items:center;gap:.35em;white-space:nowrap;padding:.5em .95em;border-radius:999px;background:#fff;color:var(--ink);font:800 13px/1 var(--body);text-decoration:none;box-shadow:0 4px 0 rgba(0,0,0,.16);opacity:0;transform:translateY(-6px);transition:opacity .3s,transform .3s,visibility .3s;visibility:hidden}
+.nav-sub svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;animation:nudge 1.6s ease-in-out infinite}
 
 /* ---------- Escenario 3D ---------- */
 .stage{position:relative;height:1400vh}
@@ -66,7 +70,7 @@ h1,h2,h3{margin:0;font-weight:800}
 @keyframes drift{to{transform:translate3d(6%,-4%,0) rotate(4deg)}}
 
 .names{display:grid;pointer-events:none}
-.name{position:absolute;left:0;right:0;top:calc(var(--nav-h) + 3vh);text-align:center;font:800 clamp(52px,12.5vw,210px)/.92 var(--display);letter-spacing:-.035em;color:var(--c);opacity:0;padding:0 12px;will-change:transform,opacity;text-wrap:balance}
+.name{position:absolute;left:0;right:0;top:calc(var(--nav-h) + 3vh);text-align:center;font:800 clamp(52px,12.5vw,210px)/.92 var(--display);letter-spacing:-.035em;color:var(--c);opacity:0;padding:0 78px;will-change:transform,opacity;text-wrap:balance;white-space:nowrap}
 
 .arch-wrap{display:flex;justify-content:center;align-items:flex-end;pointer-events:none}
 .arch{width:min(56vh,62vw);aspect-ratio:620/580;margin-bottom:6vh;border:clamp(6px,1.1vh,12px) solid #fff;border-bottom:0;border-radius:999px 999px 0 0;background:#8f0d3a;opacity:0;will-change:transform,opacity}
@@ -155,7 +159,10 @@ body.returning .btn-all{display:none}
   .hero-cta .btn{min-height:46px;font-size:15px}
   .scroll-hint{display:none}
   .pop{display:none}
-  .name{top:calc(var(--nav-h) + 1vh);font-size:clamp(44px,14vw,96px);height:1.84em;display:flex;align-items:center;justify-content:center} /* 1 o 2 líneas: siempre centrado en el mismo espacio */
+  .name{top:calc(var(--nav-h) + 30px);font-size:clamp(40px,13vw,96px);height:1.84em;display:flex;align-items:center;justify-content:center;padding:0 50px;white-space:normal} /* 1 o 2 líneas: siempre centrado en el mismo espacio */
+  .nav-sub{display:inline-flex}
+  body.in-tour .nav-sub{opacity:1;transform:none;visibility:visible}
+  .fl-ui .btn-skip{display:none}
   .arch{width:78vw;margin-bottom:15vh}
   .rail{height:54vh;width:46px;right:2px}
   .splash{width:38vw}

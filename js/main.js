@@ -29,7 +29,6 @@ const HOLD = 0.55;          // fracción de cada tramo en que el sabor queda qui
 const SEG_VH = 0.85;        // alto de scroll por sabor (en pantallas)
 const SEGS = N + 0.65;      // tramos totales (portada + 12 sabores + cierre)
 const REST = HOLD * 0.45;   // punto de reposo dentro de cada tramo
-const MAX_SPEED = 2.4;      // sabores por segundo, como máximo, en el escenario (fluidez)
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const MOBILE = matchMedia('(pointer: coarse)').matches || innerWidth < 700;
 const TAU = Math.PI * 2;
@@ -189,16 +188,8 @@ function stateAt(s) {
   if (f > HOLD && from < N) { to = from + 1; t = (f - HOLD) / (1 - HOLD); }
   return { from, to, t };
 }
-// El escenario sigue al scroll con suavidad y con velocidad máxima: nunca "salta" sabores.
-const snap = { on: false };
-function stepS(cur, target, dt) {
-  if (snap.on || RM) { snap.on = false; return target; }
-  let step = (target - cur) * (1 - Math.exp(-dt * 6));
-  const cap = MAX_SPEED * dt;
-  step = clamp(step, -cap, cap);
-  const next = cur + step;
-  return Math.abs(target - next) < 0.0005 ? target : clamp(next, 0, SEGS);
-}
+// snap: mostrar de inmediato el helado donde quedó la página (saltos, cortina, carga)
+const snap = { on: true };
 
 // ---------- Transiciones: cortina de color para saltos largos ----------
 // Tras un salto, lo que quedó en pantalla aparece de una vez (sin esperar a la animación de scroll)
@@ -247,10 +238,64 @@ function jumpTo(i, from) {
   scrollToY(flavorY(i), { immediate: true });
   snap.on = true;
 }
-// Estado que se dibuja en cada cuadro
-function frameState(now, dt, sSm) {
-  sSm = stepS(sSm, rawS(), dt); stageS = sSm;
-  return { sSm, st: stateAt(sSm), v: sSm };
+// Estado que se dibuja en cada cuadro. El scroll solo decide A QUÉ helado ir: al pasar un umbral
+// (hacia abajo o hacia arriba) la transición se reproduce sola, completa, sin quedar a medias.
+const TR_DUR = 0.72;           // duración de la transición entre helados (s)
+const TR_GATE = 0.16;          // cuánto hay que desplazar (en sabores) para cambiar de helado
+const vis = { cur: 0, anim: null, hi: 0, lo: 0 };
+const restOf = (i) => (i <= 0 ? 0 : i + REST);
+const idxAt = (s) => clamp(Math.round(s - REST), 0, N);
+// hi/lo: lo más abajo y lo más arriba que ha llegado el scroll desde el último cambio. Así, si la
+// transición termina antes de que la página llegue a su sitio, no se devuelve al helado anterior:
+// para volver hay que desplazarse de verdad en sentido contrario.
+function wanted(s, cur) {
+  if (cur < N && s > restOf(cur) + TR_GATE && s > vis.lo + TR_GATE) return clamp(Math.round(s - REST), cur + 1, N);
+  if (cur > 0 && s < restOf(cur) - TR_GATE && s < vis.hi - TR_GATE) return clamp(Math.round(s - REST), 0, cur - 1);
+  return cur;
+}
+const visTarget = () => (vis.anim ? vis.anim.b : vis.cur);
+function frameState(now) {
+  const s = rawS();
+  if (snap.on || RM) { snap.on = false; vis.cur = idxAt(s); vis.anim = null; vis.hi = vis.lo = s; }
+  if (!vis.anim) {
+    vis.hi = Math.max(vis.hi, s); vis.lo = Math.min(vis.lo, s);
+    const d = wanted(s, vis.cur);
+    if (d !== vis.cur) vis.anim = { a: vis.cur, b: d, t0: now };
+  }
+  if (vis.anim) {
+    const { a, b, t0 } = vis.anim, k = clamp((now - t0) / 1000 / TR_DUR, 0, 1);
+    if (k >= 1) { vis.cur = b; vis.anim = null; vis.hi = vis.lo = s; }
+    else {
+      const v = lerp(restOf(a), restOf(b), easeIO(k));
+      stageS = v;
+      // siempre de menor a mayor: hacia atrás es la misma animación reproducida al revés
+      return { sSm: v, st: { from: Math.min(a, b), to: Math.max(a, b), t: a < b ? k : 1 - k }, v };
+    }
+  }
+  const v = restOf(vis.cur); stageS = v;
+  return { sSm: v, st: { from: vis.cur, to: vis.cur, t: 0 }, v };
+}
+// Al soltar (o al terminar la inercia) la página se acomoda en el helado que se está mostrando
+function initSettle() {
+  let idle = 0, touching = false, settling = false;
+  const settle = () => {
+    if (touching || teleporting || ui.railDrag || RM) return;
+    const s = rawS();
+    if (s > restOf(N) + TR_GATE || stage.getBoundingClientRect().bottom < innerHeight * 0.5) return; // ya saliendo del escenario
+    const y = stageTop() + restOf(visTarget()) * seg;
+    if (Math.abs(scrollY - y) < 2) return;
+    settling = true;
+    scrollToY(y, { duration: 0.45, easing: (t) => 1 - (1 - t) ** 3, onComplete: () => { settling = false; } });
+  };
+  const later = () => { clearTimeout(idle); idle = setTimeout(settle, 130); };
+  addEventListener('scroll', later, { passive: true });
+  addEventListener('touchstart', () => {
+    touching = true; clearTimeout(idle);
+    if (settling && window.__lenis) { settling = false; window.__lenis.scrollTo(scrollY, { immediate: true, force: true }); }
+  }, { passive: true });
+  const up = () => { touching = false; later(); };
+  addEventListener('touchend', up, { passive: true });
+  addEventListener('touchcancel', up, { passive: true });
 }
 
 // ---------- Capa DOM sincronizada con el escenario ----------
@@ -270,7 +315,7 @@ function setScreenColor(c) {
   document.documentElement.style.backgroundColor = c; stage.style.backgroundColor = c;
   if (ui.theme) ui.theme.setAttribute('content', c);
 }
-let lastActive = -1, labelFor = -1, peekTimer = 0;
+let lastActive = -1, labelFor = -1, peekTimer = 0, inTour = false;
 function setRailLabel(i) {
   if (i === labelFor || i < 1) return;
   labelFor = i;
@@ -312,7 +357,10 @@ function applyUI(st, s) {
     if (active >= 1) setRailLabel(active);
   }
   ui.rail.classList.toggle('show', s > 0.55 && s < N + 0.62);
-  if (!document.body.classList.contains('past-stage')) setScreenColor(col(active));
+  const past = document.body.classList.contains('past-stage');
+  if (!past) setScreenColor(col(active));
+  const tour = active >= 1 && !past;
+  if (tour !== inTour) { inTour = tour; document.body.classList.toggle('in-tour', tour); }
   if (active >= 1 && active !== lastActive) {
     ui.ticks.forEach((b, i) => b.classList.toggle('on', i + 1 === active));
     if (lastActive >= 1 && !ui.railDrag) { ui.rail.classList.add('peek'); clearTimeout(peekTimer); peekTimer = setTimeout(() => ui.rail.classList.remove('peek'), 1300); }
@@ -358,6 +406,20 @@ const ptr = { x: 0, y: 0, tx: 0, ty: 0 };
 addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; ptr.tx = (e.clientX / innerWidth) * 2 - 1; ptr.ty = (e.clientY / innerHeight) * 2 - 1; }, { passive: true });
 
 // ---------- Poses del helado (en unidades del mundo) ----------
+// Espacio libre del escenario (px): entre el título (2 líneas) y la descripción de abajo
+function stageBounds() {
+  if (!ui.sticky || !ui.names || !ui.fronts) return null;
+  let top = 0, bot = Infinity;
+  ui.names.forEach((n) => { top = Math.max(top, n.offsetTop + n.offsetHeight); });
+  ui.fronts.forEach((f) => { bot = Math.min(bot, f.offsetTop); });
+  const h = ui.sticky.clientHeight;
+  return h && bot > top ? { top, bot, h } : null;
+}
+// Ajusta el helado dentro de la franja [abajo, arriba] (mundo): up/dn = cuánto sube (palito) y baja (base) por unidad de escala
+function fitBand(Bt, T, up, dn, maxS) {
+  const S = Math.min((T - Bt) / (up + dn), maxS);
+  return { x: 0, y: Bt + dn * S + (T - Bt - (up + dn) * S) / 2, s: S, k: 0.3, u: S / 1.2 };
+}
 function poses(visW, visH) {
   const portrait = vpW() / vpH() < 0.9;
   const fit = (frac, maxWfrac) => Math.min(frac * visH, maxWfrac * visW);
@@ -372,10 +434,19 @@ function poses(visW, visH) {
   // Portada: Fresas con crema ocupa 869 de 1400 px de alto en su textura y su centro queda 0.0207
   // por debajo del origen; se compensa para que se vea exactamente del tamaño de antes.
   const heroFresas = (o) => ({ x: o.x, y: o.y + 0.0207 * (o.s / 0.6207), s: o.s / 0.6207, k: 0.58 * 0.6207, u: o.s });
-  return { hero: heroFresas(hero), show: conv(show) };
+  const out = { hero: heroFresas(hero), show: conv(show) };
+  out.showInv = out.show;
+  const B = portrait && stageBounds();
+  if (B) {
+    // En móvil el helado siempre cabe entre el título y la descripción, sin taparla
+    const toW = (px) => visH / 2 - (px / B.h) * visH, T = toW(B.top + 4), Bt = toW(B.bot - 12), maxS = conv(show).s;
+    out.show = fitBand(Bt, T, 0.55, 0.27, maxS);       // palito arriba
+    out.showInv = fitBand(Bt, T, 0.27, 0.37, maxS);    // palito abajo (Fresas con crema, Salpicón)
+  }
+  return out;
 }
 function poseFor(st, P) {
-  const p = (i) => (i === 0 ? P.hero : P.show);
+  const p = (i) => (i === 0 ? P.hero : INV.has(FLAVORS[i - 1].slug) ? P.showInv : P.show);
   const a = p(st.from), b = p(st.to), t = easeIO(st.t);
   return { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), s: lerp(a.s, b.s, t), k: lerp(a.k, b.k, t), u: lerp(a.u, b.u, t) };
 }
@@ -497,6 +568,8 @@ async function initGL(texImgs, maskImgs) {
   }
   resize();
   new ResizeObserver(resize).observe(canvas);
+  onLayout = () => { if (P) P = poses(visW, visH); };
+  onLayout();
 
   // ---- Girar el helado: solo si el dedo (o el mouse) toca el helado. Si no, la página baja. ----
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -569,7 +642,7 @@ async function initGL(texImgs, maskImgs) {
     if (!running) return;
     const dt = clamp((now - last) / 1000, 0, 0.05); last = now;
     const time = now / 1000;
-    const fs = frameState(now, dt, sSm); sSm = fs.sSm;
+    const fs = frameState(now);
     const st = fs.st;
     if (fs.v !== lastApplied) { applyUI(st, fs.v); lastApplied = fs.v; }
 
@@ -637,7 +710,7 @@ function initFallback(srcs) {
   const img = $('#fallbackImg'); let cur = -1, sSm = rawS(), last = performance.now();
   const loop = (now) => {
     const dt = clamp((now - last) / 1000, 0, 0.05); last = now;
-    const fs = frameState(now, dt, sSm); sSm = fs.sSm;
+    const fs = frameState(now);
     const st = fs.st; applyUI(st, fs.v);
     const sp = spinFor(st), t = easeIO(st.t);
     if (sp.tex !== cur) { cur = sp.tex; img.src = srcs[cur]; img.alt = FLAVORS[cur].name; }
@@ -802,11 +875,24 @@ function initNav() {
     nav.classList.toggle('solid', b < 90);
     const past = b < innerHeight * 0.6;
     document.body.classList.toggle('past-stage', past);
+    if (past && inTour) { inTour = false; document.body.classList.remove('in-tour'); }
     if (past) setScreenColor('#ffffff');
     if (returnY != null && !teleporting && (past || rawS() < 0.5)) setReturning(false);
   };
   addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(upd); } }, { passive: true });
   upd();
+}
+
+// Títulos: si una palabra no cabe (p. ej. Maracumango), se achica la letra hasta que quepa
+let onLayout = () => {};
+function fitNames() {
+  if (!ui.names) return;
+  ui.names.forEach((n) => {
+    n.style.fontSize = '';
+    let fs = parseFloat(getComputedStyle(n).fontSize), guard = 40;
+    while (n.scrollWidth > n.clientWidth + 1 && fs > 26 && guard--) { fs -= 2; n.style.fontSize = `${fs}px`; }
+  });
+  onLayout();
 }
 
 // ---------- Arranque ----------
@@ -824,9 +910,13 @@ function blockZoom() {
   buildContent();
   cacheUI();
   sizeStage(true);
-  addEventListener('resize', () => sizeStage(false));
+  fitNames();
+  if (document.fonts) document.fonts.ready.then(fitNames);
+  let fitW = vpW();
+  addEventListener('resize', () => { sizeStage(false); if (vpW() !== fitW) { fitW = vpW(); fitNames(); } });
   initNav();
   initRail();
+  initSettle();
   initLeadForm();
   initPoints();
   applyUI(stateAt(rawS()), rawS());
