@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Helados Nini · Helado artesanal hecho con amor</title>
+<meta name="claude:search" content="Sitio web oficial de Helados Nini, heladería artesanal familiar. Muestra sus paletas en 3D que giran al hacer scroll, con un color de fondo por sabor, la historia de la marca, misión y visión, y los datos de contacto por WhatsApp, Instagram y correo. Estilo retro alegre en rosa, turquesa y verde lima con ondas groovy, como una landing de producto animada.">
+<meta name="description" content="Helados Nini: helado artesanal gourmet hecho con amor por una empresa familiar. 15 sabores para antojarse. Pide por WhatsApp.">
+<meta name="theme-color" content="#dd3b8f">
+<link rel="icon" type="image/png" href="assets/img/favicon.png">
+<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sour+Gummy:wght@700;800&family=Baloo+2:wght@700;800&family=Nunito:wght@600;700;800&family=Yellowtail&display=swap">
+<link rel="stylesheet" href="css/styles.css">
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+
+<div id="loader" role="status" aria-live="polite">
+  <img src="assets/img/logo-nini.webp" alt="" width="160" height="160">
+  <div class="bar"><i id="loadBar"></i></div>
+  <p id="loadText">Preparando los sabores…</p>
+</div>
+
+<header class="nav" id="nav">
+  <a class="brand" href="#inicio" aria-label="Helados Nini, inicio">
+    <img src="assets/img/logo-nini.webp" alt="Logo Helados Nini" width="56" height="56">
+    <span>Helados Nini</span>
+  </a>
+  <nav aria-label="Principal">
+    <a href="#sabores">Sabores</a>
+    <a href="#conocenos">Conócenos</a>
+    <a href="#contacto">Contacto</a>
+  </nav>
+  <a class="btn btn-wa small" href="https://wa.me/573124308706?text=Hola%20Helados%20Nini%2C%20quiero%20hacer%20un%20pedido" target="_blank" rel="noopener">Pide aquí</a>
+</header>
+
+<main>
+  <!-- ESCENARIO 3D: portada + recorrido de sabores -->
+  <section class="stage" id="inicio" aria-label="Helados Nini en 3D">
+    <div class="stage-sticky">
+      <div class="layer bg" id="stageBg"><svg class="waves" id="waves" aria-hidden="true"></svg></div>
+
+      <div class="layer names" aria-hidden="true" id="names"></div>
+      <div class="layer arch-wrap" aria-hidden="true"><div class="arch" id="arch"></div></div>
+
+      <canvas id="gl" aria-hidden="true"></canvas>
+      <div class="layer fallback" id="fallback" aria-hidden="true"><img id="fallbackImg" alt=""></div>
+
+      <div class="layer deco" aria-hidden="true">
+        <svg class="pop pop1" viewBox="0 0 40 96"><path d="M6 40C6 18 12 6 20 6c4 0 7 2 9 5l-2 3 3 1-1 3 3 1c1 4 2 9 2 21v24H6Z" /><rect x="16" y="64" width="8" height="26" rx="4"/></svg>
+        <svg class="pop pop2" viewBox="0 0 40 96"><path d="M6 40C6 18 12 6 20 6s14 12 14 34v24H6Z"/><rect x="16" y="64" width="8" height="26" rx="4"/></svg>
+        <svg class="heart h1" viewBox="0 0 32 30"><path d="M16 29S1 19.5 1 9.5A8 8 0 0 1 16 5a8 8 0 0 1 15 4.5C31 19.5 16 29 16 29Z"/></svg>
+        <svg class="heart h2" viewBox="0 0 32 30"><path d="M16 29S1 19.5 1 9.5A8 8 0 0 1 16 5a8 8 0 0 1 15 4.5C31 19.5 16 29 16 29Z"/></svg>
+        <svg class="heart h3" viewBox="0 0 32 30"><path d="M16 29S1 19.5 1 9.5A8 8 0 0 1 16 5a8 8 0 0 1 15 4.5C31 19.5 16 29 16 29Z"/></svg>
+        <svg class="splash s1" viewBox="-60 -60 120 120"><path id="splashA"/></svg>
+      </div>
+
+      <div class="layer hero" id="hero">
+        <div class="hero-copy">
+          <p class="script">Hecho con amor</p>
+          <h1><span>Helado</span> <span>Artesanal</span></h1>
+          <p class="pill-green">Prepárate para vivir una innovadora experiencia de sabores</p>
+          <div class="hero-cta">
+            <a class="btn btn-white" href="#sabor-1" data-jump="1">Ver sabores</a>
+            <a class="btn btn-wa" href="https://wa.me/573124308706?text=Hola%20Helados%20Nini%2C%20quiero%20hacer%20un%20pedido" target="_blank" rel="noopener">Pedir por WhatsApp</a>
+          </div>
+        </div>
+        <div class="scroll-hint" aria-hidden="true"><span></span>Desliza</div>
+      </div>
+
+      <div class="layer front" id="front"></div>
+      <ol class="dots" id="dots" aria-label="Ir a un sabor"></ol>
+    </div>
+    <div class="stage-anchors" id="anchors" aria-hidden="true"></div>
+  </section>
+
+  <!-- MARQUESINA -->
+  <div class="marquee" aria-hidden="true"><div class="track" id="marquee"></div></div>
+
+  <!-- SABORES -->
+  <section class="flavors" id="sabores">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 class="tag-pink">Nuestros sabores</h2>
+        <p class="lead">15 sabores artesanales para antojarse</p>
+      </div>
+      <div class="grid" id="grid"></div>
+      <div class="all">
+        <h3>La carta completa</h3>
+        <ul class="chips" id="chips"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- CONÓCENOS -->
+  <section class="about" id="conocenos">
+    <svg class="waves waves-about" id="wavesAbout" aria-hidden="true"></svg>
+    <div class="wrap">
+      <div class="about-title"><h2 class="script-title">¡Conócenos!</h2></div>
+      <div class="about-rows">
+        <article class="row">
+          <div class="splat"><svg viewBox="-60 -60 120 120" aria-hidden="true"><path class="splatPath"/></svg><h3>Quiénes<br>somos</h3></div>
+          <p>Somos una empresa familiar de cinco personas que fabrica y comercializa helado artesanal gourmet. Cuidamos la calidad de cada producto y soñamos con llegar a todo el país.</p>
+        </article>
+        <article class="row rev">
+          <div class="splat"><svg viewBox="-60 -60 120 120" aria-hidden="true"><path class="splatPath"/></svg><h3>Misión</h3></div>
+          <p>Ofrecer helados artesanales con un placer único en sabor, textura y aroma, con innovación, variedad y acciones que ayuden a mitigar el impacto ambiental.</p>
+        </article>
+        <article class="row">
+          <div class="splat"><svg viewBox="-60 -60 120 120" aria-hidden="true"><path class="splatPath"/></svg><h3>Visión</h3></div>
+          <p>Ser una empresa líder en helados artesanales, que brinde experiencias especiales en cada lugar de distribución, con calidad, responsabilidad social y mejora continua.</p>
+        </article>
+      </div>
+      <div class="love">
+        <img src="assets/img/logo-nini.webp" alt="Logo Helados Nini: Hecho con amor, Helado Artesanal" width="220" height="220" loading="lazy">
+        <p><b>“Hecho con amor”</b> no es solo nuestra frase: nació en familia, y así seguimos preparando cada helado.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- CONTACTO -->
+  <section class="contact" id="contacto">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 class="tag-white">Contáctanos</h2>
+        <p class="lead light">Escríbenos y haz tu pedido</p>
+      </div>
+      <div class="cards">
+        <div class="ccard">
+          <svg class="ico wa" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15"/><path d="M11.6 8.8c-.4-.9-.8-.9-1.2-.9h-1c-.3 0-.9.1-1.3.6-.5.5-1.7 1.6-1.7 4s1.7 4.6 2 5c.2.3 3.3 5.3 8.2 7.2 4 1.6 4.9 1.3 5.7 1.2.9-.1 2.9-1.2 3.3-2.3.4-1.1.4-2.1.3-2.3-.1-.2-.5-.3-1-.6l-3.4-1.7c-.5-.2-.8-.3-1.1.2l-1.6 2c-.3.3-.6.4-1.1.1-.5-.3-2.1-.8-4-2.5-1.5-1.3-2.5-2.9-2.8-3.4-.3-.5 0-.8.2-1l.8-.9c.3-.3.3-.5.5-.9.2-.3.1-.6 0-.9l-1.5-3.7Z" fill="#fff"/></svg>
+          <div>
+            <h3>WhatsApp</h3>
+            <p class="big"><a href="https://wa.me/573124308706" target="_blank" rel="noopener">312 430 8706</a></p>
+            <p class="big"><a href="https://wa.me/573144651497" target="_blank" rel="noopener">314 465 1497</a></p>
+          </div>
+        </div>
+        <div class="ccard">
+          <svg class="ico ig" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="igg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#fdc900"/><stop offset=".45" stop-color="#f2283e"/><stop offset="1" stop-color="#8a2ec4"/></linearGradient></defs><rect x="1" y="1" width="30" height="30" rx="8.5" fill="url(#igg)"/><rect x="7.5" y="7.5" width="17" height="17" rx="5" fill="none" stroke="#fff" stroke-width="2.4"/><circle cx="16" cy="16" r="4.2" fill="none" stroke="#fff" stroke-width="2.4"/><circle cx="21.6" cy="10.4" r="1.4" fill="#fff"/></svg>
+          <div>
+            <h3>Instagram</h3>
+            <p class="big"><a href="https://www.instagram.com/helados.nini/" target="_blank" rel="noopener">@helados.nini</a></p>
+          </div>
+        </div>
+        <div class="ccard">
+          <svg class="ico mail" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15"/><rect x="8" y="10.5" width="16" height="11.5" rx="2" fill="none" stroke="#fff" stroke-width="2"/><path d="m8.8 11.5 7.2 5.6 7.2-5.6" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>
+          <div>
+            <h3>Correo</h3>
+            <p class="big mail-txt"><a href="mailto:heladoartesanalnini@gmail.com">heladoartesanalnini@<wbr>gmail.com</a></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <img src="assets/img/logo-nini.webp" alt="Helados Nini" width="88" height="88" loading="lazy">
+    <p><b>Helados Nini</b> · Helado artesanal hecho con amor</p>
+    <p class="small">© 2026 Helados Nini. Todos los derechos reservados.</p>
+  </div>
+</footer>
+
+<a class="wa-float" href="https://wa.me/573124308706?text=Hola%20Helados%20Nini%2C%20quiero%20hacer%20un%20pedido" target="_blank" rel="noopener" aria-label="Escríbenos por WhatsApp">
+  <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3Zm0 23.6c-2 0-3.9-.5-5.6-1.5l-.4-.2-3.9 1 1-3.8-.3-.4A10.6 10.6 0 1 1 16 26.6Zm5.8-7.9c-.3-.2-1.9-.9-2.2-1-.3-.1-.5-.2-.7.2l-1 1.2c-.2.2-.4.2-.7.1-.3-.2-1.4-.5-2.6-1.6-1-.9-1.6-1.9-1.8-2.2-.2-.3 0-.5.1-.7l.5-.6.3-.5c.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.1 1.1-1.1 2.7s1.2 3.2 1.3 3.4c.2.2 2.3 3.5 5.5 4.9 2.7 1.1 3.3.9 3.9.8.6-.1 1.9-.8 2.2-1.5.3-.8.3-1.4.2-1.5l-.7-.4Z" fill="#fff"/></svg>
+</a>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
