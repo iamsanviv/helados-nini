@@ -1,12 +1,12 @@
 [
-  { "nombre": "Mirador turístico Kalapa", "direccion": "Km 1 vía Palermo", "municipio": "Huila" },
-  { "nombre": "Asadero Gran Pollo", "direccion": "Cl. 6 #3-96", "municipio": "Neiva" },
-  { "nombre": "Burguer Sesamo", "direccion": "Prado Alto · Cl. 8 #-29a-24", "municipio": "Neiva" },
-  { "nombre": "Cigarrera El Reencuentro", "direccion": "Cl. 50 #21-16", "municipio": "Neiva" },
+  { "nombre": "Mirador turístico Kalapa", "direccion": "Km 1 vía Neiva–Palermo", "municipio": "Palermo", "lat": 2.888071, "lng": -75.384829 },
+  { "nombre": "Asadero Gran Pollo", "direccion": "Cl. 6 #3-96", "municipio": "Neiva", "lat": 2.924723, "lng": -75.289257 },
+  { "nombre": "Burguer Sésamo", "direccion": "Prado Alto · Cl. 8 #29a-24", "municipio": "Neiva", "lat": 2.930905, "lng": -75.269054 },
+  { "nombre": "Cigarrería El Reencuentro", "direccion": "Cl. 50 #21-16", "municipio": "Neiva", "lat": 2.956937, "lng": -75.281916 },
   { "nombre": "Fruver Mercar", "direccion": "Cra. 6W #28a-01", "municipio": "Neiva" },
   { "nombre": "Salsamentaria Alyomar", "direccion": "", "municipio": "Neiva", "nota": "Dirección por confirmar" },
-  { "nombre": "Tienda JKatmi", "direccion": "Calle Cra 19 #10-06", "municipio": "Neiva" },
-  { "nombre": "Tienda Conjunto San Juan", "direccion": "Calle 46 #-16", "municipio": "Neiva" },
-  { "nombre": "Iglesia Vive Ministerio", "direccion": "Cra. 19 #10-32 · B/ 1 de Mayo Internacional", "municipio": "Neiva" },
-  { "nombre": "Nexus", "direccion": "Carrera 6 #45-135 · Barrio Granjas", "municipio": "Neiva" }
+  { "nombre": "Tienda JKatmi", "direccion": "Cra. 19 #10-06", "municipio": "Neiva" },
+  { "nombre": "Tienda Conjunto San Juan", "direccion": "Cl. 46 #16-224 · Conjunto Residencial San Juan", "municipio": "Neiva", "lat": 2.953108, "lng": -75.285427 },
+  { "nombre": "Iglesia Vive Ministerio", "direccion": "Cra. 19 #10-32 · B/ 1 de Mayo", "municipio": "Neiva", "lat": 2.933231, "lng": -75.277348 },
+  { "nombre": "Nexus", "direccion": "Cra. 6 #45-135 · Barrio Granjas", "municipio": "Neiva", "lat": 2.953659, "lng": -75.290943 }
 ]
