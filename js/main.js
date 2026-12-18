@@ -843,12 +843,25 @@ async function initPoints() {
     : p.direccion ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.nombre}, ${p.direccion}, ${city(p)}, Colombia`)}` : '');
   const mapPts = pts.filter(hasXY);
   const list = $('#plist');
-  list.innerHTML = pts.length ? pts.map((p) => `
+  // Acordeón: cerrada, cada tarjeta muestra nombre y municipio; al abrirla, dirección, nota y cómo llegar
+  list.innerHTML = pts.length ? pts.map((p, k) => `
     <li class="pcard rv"${hasXY(p) ? ` data-i="${mapPts.indexOf(p)}"` : ''}>
-      <img src="assets/img/logo-nini.webp" alt="" width="46" height="46">
-      <div><h3>${esc(p.nombre)}</h3><p>${esc([p.direccion, p.municipio].filter(Boolean).join(' · '))}</p>${p.nota ? `<p class="pnote">${esc(p.nota)}</p>` : ''}
-      ${gmaps(p) ? `<a href="${gmaps(p)}" target="_blank" rel="noopener">Cómo llegar en Google Maps</a>` : ''}</div>
-    </li>`).join('') : '<li class="pcard"><div><h3>Muy pronto</h3><p>Estamos actualizando nuestros puntos de venta.</p></div></li>';
+      <button class="pc-head" type="button" aria-expanded="false" aria-controls="pc-${k}">
+        <img src="assets/img/logo-nini.webp" alt="" width="40" height="40">
+        <span class="pc-name"><b>${esc(p.nombre)}</b><small>${esc(p.municipio || '')}</small></span>
+        <svg class="pc-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <div class="pc-body" id="pc-${k}" role="region"><div class="pc-in">
+        ${p.direccion ? `<p>${esc(p.direccion)}</p>` : ''}${p.nota ? `<p class="pnote">${esc(p.nota)}</p>` : ''}
+        ${gmaps(p) ? `<a href="${gmaps(p)}" target="_blank" rel="noopener">Cómo llegar en Google Maps</a>` : ''}
+      </div></div>
+    </li>`).join('') : '<li class="pcard open"><div class="pc-body"><div class="pc-in"><h3>Muy pronto</h3><p>Estamos actualizando nuestros puntos de venta.</p></div></div></li>';
+  const openCard = (c, on) => {
+    $$('.pcard.open', list).forEach((o) => { if (o !== c) { o.classList.remove('open'); $('.pc-head', o).setAttribute('aria-expanded', 'false'); } });
+    c.classList.toggle('open', on); $('.pc-head', c).setAttribute('aria-expanded', String(on));
+    if (on && c.dataset.i != null) list.dispatchEvent(new CustomEvent('pc-open', { detail: +c.dataset.i }));
+  };
+  $$('.pc-head', list).forEach((h) => h.addEventListener('click', () => { const c = h.closest('.pcard'); openCard(c, !c.classList.contains('open')); }));
 
   const box = $('#map');
   pts = mapPts;
@@ -871,11 +884,9 @@ async function initPoints() {
       `<b>${esc(p.nombre)}</b><br>${esc([p.direccion, p.municipio].filter(Boolean).join(' · '))}${p.nota ? `<br><i>${esc(p.nota)}</i>` : ''}<br><a href="${gmaps(p)}" target="_blank" rel="noopener">Cómo llegar</a>`));
     const bounds = L.latLngBounds([NEIVA, ...pts.map((p) => [+p.lat, +p.lng])]);
     map.fitBounds(bounds, { padding: [60, 60], maxZoom: 13 });
-    $$('.pcard[data-i]').forEach((c) => c.addEventListener('click', (e) => {
-      if (e.target.closest('a')) return;
-      const m = markers[+c.dataset.i]; map.flyTo(m.getLatLng(), 14, { duration: 1 }); m.openPopup();
-      box.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }));
+    // Abrir una tarjeta lleva el mapa a su pin; tocar un pin abre su tarjeta
+    list.addEventListener('pc-open', (e) => { const m = markers[e.detail]; map.flyTo(m.getLatLng(), 14, { duration: 1 }); m.openPopup(); });
+    markers.forEach((m, i) => m.on('click', () => { const c = $(`.pcard[data-i="${i}"]`, list); if (c && !c.classList.contains('open')) { c.classList.add('open'); $$('.pcard.open', list).forEach((o) => { if (o !== c) o.classList.remove('open'); }); $$('.pc-head', list).forEach((h) => h.setAttribute('aria-expanded', String(h.closest('.pcard') === c))); } }));
     // En pantallas táctiles el mapa se activa con un toque, para no atrapar el scroll de la página
     const unlock = $('#mapUnlock');
     if (!touch) unlock.hidden = true;
