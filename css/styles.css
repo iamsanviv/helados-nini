@@ -156,6 +156,13 @@ body.returning .btn-all{display:none}
 .stage-anchors{position:absolute;inset:0;pointer-events:none}
 .stage-anchors div{position:absolute;left:0;width:1px;height:1px}
 
+/* Escritorio / horizontal: cada sabor con su nombre, descripción y botones a la izquierda y el helado 3D a la derecha */
+.split .name{left:max(32px,6vw);right:52%;top:auto;bottom:51%;padding:0;text-align:left;white-space:normal;font-size:clamp(40px,min(6.4vw,12vh),124px);line-height:.9}
+.split .fl-ui{left:max(32px,6vw);right:52%;top:53%;bottom:auto;grid-auto-flow:row;justify-content:start;justify-items:start;align-items:start;gap:18px;padding:0}
+.split .fl-ui .tagline{text-align:left;border-radius:26px;padding:14px 24px;max-width:100%;font-size:clamp(17px,min(1.8vw,3.4vh),28px)}
+.split .fl-actions{justify-content:flex-start}
+.split .arch-wrap{padding-left:44vw}
+.split .arch{width:min(56vh,46vw)}
 @media(max-width:820px) and (orientation:portrait){
   .hero{align-items:flex-start;padding-top:calc(var(--nav-h) + 2vh);text-align:center;justify-content:center}
   .hero-copy{max-width:100%;display:grid;justify-items:center}

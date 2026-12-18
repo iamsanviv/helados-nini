@@ -174,6 +174,8 @@ const vpH = () => document.documentElement.clientHeight || innerHeight;
 let seg = vpH() * SEG_VH, lastW = vpW(), lastH = vpH();
 function sizeStage(force) {
   const w = vpW(), h = vpH();
+  // Pantallas horizontales: nombre y descripción a la izquierda, helado a la derecha
+  document.documentElement.classList.toggle('split', w / h >= 0.9);
   if (!force && w === lastW && Math.abs(h - lastH) < 140) return; // ignora la barra del móvil
   lastW = w; lastH = h; seg = h * SEG_VH;
   stage.style.height = `${h + SEGS * seg}px`;
@@ -506,7 +508,7 @@ function poses(visW, visH) {
     : { x: visW * 0.22, y: -visH * 0.02, s: fit(0.6, 0.36) };
   const show = portrait
     ? { x: 0, y: -visH * 0.05, s: fit(0.46, 0.8) }
-    : { x: 0, y: -visH * 0.07, s: fit(0.56, 0.58) };
+    : { x: visW * 0.22, y: -visH * 0.07, s: fit(0.56, 0.43) }; // a la derecha; el texto va a la izquierda
   // Las fotos normalizadas tienen el vaso en la misma caja: se ajusta escala y centro del vaso
   const conv = (o) => ({ x: o.x, y: o.y - 0.2 * o.s, s: o.s * 1.2, k: 0.3, u: o.s });
   // Portada: Fresas con crema ocupa 869 de 1400 px de alto en su textura y su centro queda 0.0207
