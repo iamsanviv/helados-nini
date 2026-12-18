@@ -1,12 +1,12 @@
 [
-  { "nombre": "Mirador turístico Kalapa", "direccion": "Km 1 vía Neiva–Palermo", "municipio": "Palermo", "lat": 2.888071, "lng": -75.384829 },
-  { "nombre": "Asadero Gran Pollo", "direccion": "Cl. 6 #3-96", "municipio": "Neiva", "lat": 2.924723, "lng": -75.289257 },
-  { "nombre": "Burguer Sésamo", "direccion": "Prado Alto · Cl. 8 #29a-24", "municipio": "Neiva", "lat": 2.930905, "lng": -75.269054 },
-  { "nombre": "Cigarrería El Reencuentro", "direccion": "Cl. 50 #21-16", "municipio": "Neiva", "lat": 2.956937, "lng": -75.281916 },
-  { "nombre": "Fruver Mercar", "direccion": "Cra. 6W #28a-01", "municipio": "Neiva" },
-  { "nombre": "Salsamentaria Alyomar", "direccion": "", "municipio": "Neiva", "nota": "Dirección por confirmar" },
-  { "nombre": "Tienda JKatmi", "direccion": "Cra. 19 #10-06", "municipio": "Neiva" },
-  { "nombre": "Tienda Conjunto San Juan", "direccion": "Cl. 46 #16-224 · Conjunto Residencial San Juan", "municipio": "Neiva", "lat": 2.953108, "lng": -75.285427 },
-  { "nombre": "Iglesia Vive Ministerio", "direccion": "Cra. 19 #10-32 · B/ 1 de Mayo", "municipio": "Neiva", "lat": 2.933231, "lng": -75.277348 },
-  { "nombre": "Nexus", "direccion": "Cra. 6 #45-135 · Barrio Granjas", "municipio": "Neiva", "lat": 2.953659, "lng": -75.290943 }
+  {"nombre": "Mirador turístico Kalapa", "direccion": "Km 1 vía Neiva–Palermo", "municipio": "Palermo", "lat": 2.888071, "lng": -75.384829},
+  {"nombre": "Asadero Gran Pollo", "direccion": "Cl. 6 #3-96", "municipio": "Neiva", "lat": 2.924723, "lng": -75.289257},
+  {"nombre": "Burguer Sésamo", "direccion": "Prado Alto · Cl. 8 #29a-24", "municipio": "Neiva", "lat": 2.930905, "lng": -75.269054},
+  {"nombre": "Cigarrería El Reencuentro", "direccion": "Cl. 50 #21-16", "municipio": "Neiva", "lat": 2.956937, "lng": -75.281916},
+  {"nombre": "Fruver Mercar", "direccion": "Cra. 6W #28a-01", "municipio": "Neiva", "lat": 2.946525, "lng": -75.300948},
+  {"nombre": "Salsamentaria Alyomar", "direccion": "", "municipio": "Neiva", "nota": "Dirección por confirmar"},
+  {"nombre": "Tienda JKatmi", "direccion": "Cra. 19 #10-06", "municipio": "Neiva", "lat": 2.9334636, "lng": -75.2777225},
+  {"nombre": "Tienda Conjunto San Juan", "direccion": "Cl. 46 #16-224 · Conjunto Residencial San Juan", "municipio": "Neiva", "lat": 2.953108, "lng": -75.285427, "nota": "Lugar privado"},
+  {"nombre": "Iglesia Vive Ministerio", "direccion": "Cra. 19 #10-32 · B/ 1 de Mayo", "municipio": "Neiva", "lat": 2.933231, "lng": -75.277348, "nota": "Abre solo en servicios: miércoles 7:00 p. m. y domingos 10:00 a. m."},
+  {"nombre": "Nexus", "direccion": "Cra. 6 #45-135 · Barrio Granjas", "municipio": "Neiva", "lat": 2.9536581, "lng": -75.2912683, "nota": "Lugar privado"}
 ]
