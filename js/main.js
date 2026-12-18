@@ -235,14 +235,21 @@ function jumpTo(i, from) {
   if (!inStage) return goTo(flavorY(i), i >= 1 ? FLAVORS[i - 1].bg : HERO_BG, from);
   const st = stateAt(stageS), cur = st.t < 0.5 ? st.from : st.to;
   if (i === cur) return scrollToY(flavorY(i), { duration: 0.5 });
-  scrollToY(flavorY(i), { immediate: true });
-  snap.on = true;
+  // Corte: el helado cambia en este mismo cuadro y la página se desliza por debajo hasta su sitio.
+  // Sin salto brusco de scroll (en algunos iPhone el escenario fijo se desplaza un cuadro y destella).
+  vis.cur = i; vis.anim = null; vis.lock = i;
+  const release = () => { if (vis.lock === i) { vis.lock = null; vis.hi = vis.lo = rawS(); } };
+  clearTimeout(vis.lockT); vis.lockT = setTimeout(release, 900);
+  scrollToY(flavorY(i), { duration: 0.42, easing: (t) => 1 - (1 - t) ** 3, onComplete: release });
 }
 // Estado que se dibuja en cada cuadro. El scroll solo decide A QUÉ helado ir: al pasar un umbral
 // (hacia abajo o hacia arriba) la transición se reproduce sola, completa, sin quedar a medias.
 const TR_DUR = 0.72;           // duración de la transición entre helados (s)
-const TR_GATE = 0.16;          // cuánto hay que desplazar (en sabores) para cambiar de helado
-const vis = { cur: 0, anim: null, hi: 0, lo: 0 };
+const TR_GATE = 0.05;          // cuánto hay que desplazar (en sabores) para cambiar de helado: arranca casi al tocar
+const easeTr = (k) => 1 - (1 - k) ** 2.4; // arranca de una vez (sin espera) y se asienta suave
+// La escena aplica easeIO al progreso; se le entrega el progreso que hace que el resultado sea easeTr
+const easeIOinv = (y) => (y < 0.5 ? Math.cbrt(y / 4) : 1 - Math.cbrt(2 * (1 - y)) / 2);
+const vis = { cur: 0, anim: null, hi: 0, lo: 0, lock: null, lockT: 0 };
 const restOf = (i) => (i <= 0 ? 0 : i + REST);
 const idxAt = (s) => clamp(Math.round(s - REST), 0, N);
 // hi/lo: lo más abajo y lo más arriba que ha llegado el scroll desde el último cambio. Así, si la
@@ -256,7 +263,8 @@ function wanted(s, cur) {
 const visTarget = () => (vis.anim ? vis.anim.b : vis.cur);
 function frameState(now) {
   const s = rawS();
-  if (snap.on || RM) { snap.on = false; vis.cur = idxAt(s); vis.anim = null; vis.hi = vis.lo = s; }
+  if (snap.on || RM) { snap.on = false; vis.lock = null; vis.cur = idxAt(s); vis.anim = null; vis.hi = vis.lo = s; }
+  if (vis.lock !== null) { vis.hi = vis.lo = s; const v = restOf(vis.cur); stageS = v; return { sSm: v, st: { from: vis.cur, to: vis.cur, t: 0 }, v }; }
   if (!vis.anim) {
     vis.hi = Math.max(vis.hi, s); vis.lo = Math.min(vis.lo, s);
     const d = wanted(s, vis.cur);
@@ -266,10 +274,10 @@ function frameState(now) {
     const { a, b, t0 } = vis.anim, k = clamp((now - t0) / 1000 / TR_DUR, 0, 1);
     if (k >= 1) { vis.cur = b; vis.anim = null; vis.hi = vis.lo = s; }
     else {
-      const v = lerp(restOf(a), restOf(b), easeIO(k));
+      const e = easeTr(k), v = lerp(restOf(a), restOf(b), e), p = easeIOinv(e);
       stageS = v;
       // siempre de menor a mayor: hacia atrás es la misma animación reproducida al revés
-      return { sSm: v, st: { from: Math.min(a, b), to: Math.max(a, b), t: a < b ? k : 1 - k }, v };
+      return { sSm: v, st: { from: Math.min(a, b), to: Math.max(a, b), t: a < b ? p : 1 - p }, v };
     }
   }
   const v = restOf(vis.cur); stageS = v;
@@ -291,6 +299,7 @@ function initSettle() {
   addEventListener('scroll', later, { passive: true });
   addEventListener('touchstart', () => {
     touching = true; clearTimeout(idle);
+    if (vis.lock !== null) { vis.lock = null; vis.hi = vis.lo = rawS(); }
     if (settling && window.__lenis) { settling = false; window.__lenis.scrollTo(scrollY, { immediate: true, force: true }); }
   }, { passive: true });
   const up = () => { touching = false; later(); };
