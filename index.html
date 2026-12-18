@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Helados Nini · Helado artesanal hecho con amor</title>
-<meta name="claude:search" content="Sitio web oficial de Helados Nini, heladería artesanal familiar. Muestra sus paletas en 3D que giran al hacer scroll, con un color de fondo por sabor, la historia de la marca, misión y visión, y los datos de contacto por WhatsApp, Instagram y correo. Estilo retro alegre en rosa, turquesa y verde lima con ondas groovy, como una landing de producto animada.">
-<meta name="description" content="Helados Nini: helado artesanal gourmet hecho con amor por una empresa familiar. 15 sabores para antojarse. Pide por WhatsApp.">
+<meta name="claude:search" content="Sitio web oficial de Helados Nini, helado artesanal de una familia de Villagarzón (Putumayo) hoy en Neiva. Paletas en 3D que giran al hacer scroll y se pueden girar con el dedo, carta de sabores, la historia de Nini, invitación a negocios para tener una nevera Nini, mapa de puntos de venta y contacto por WhatsApp. Estilo retro alegre en rosa, turquesa y verde lima.">
+<meta name="description" content="Helados Nini: helado artesanal gourmet hecho con amor por una familia. ¿Tienes un negocio en Neiva o el Huila? Lleva la nevera Nini a tu local y vende 15 sabores artesanales.">
 <meta name="theme-color" content="#dd3b8f">
 <link rel="icon" type="image/png" href="assets/img/favicon.png">
 <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sour+Gummy:wght@700;800&family=Baloo+2:wght@700;800&family=Nunito:wght@600;700;800&family=Yellowtail&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sour+Gummy:wght@700;800&family=Baloo+2:wght@700;800&family=M+PLUS+Rounded+1c:wght@500;700;800&family=Yellowtail&display=swap">
 <link rel="stylesheet" href="css/styles.css">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
@@ -32,10 +32,12 @@
   </a>
   <nav aria-label="Principal">
     <a href="#sabores">Sabores</a>
-    <a href="#conocenos">Conócenos</a>
+    <a href="#proyecto">Historia</a>
+    <a href="#negocios">Negocios</a>
+    <a href="#puntos">Puntos</a>
     <a href="#contacto">Contacto</a>
   </nav>
-  <a class="btn btn-wa small" href="https://wa.me/573124308706?text=Hola%20Helados%20Nini%2C%20quiero%20hacer%20un%20pedido" target="_blank" rel="noopener">Pide aquí</a>
+  <a class="btn btn-dark small" href="#negocios">Quiero una nevera</a>
 </header>
 
 <main>
@@ -48,6 +50,7 @@
       <div class="layer arch-wrap" aria-hidden="true"><div class="arch" id="arch"></div></div>
 
       <canvas id="gl" aria-hidden="true"></canvas>
+      <div class="grab" id="grab" aria-hidden="true"><span class="grab-hint"><svg viewBox="0 0 24 24"><path d="M8 12 4 8l4-4M16 4l4 4-4 4M4 8h16"/></svg>Arrastra para girar</span></div>
       <div class="layer fallback" id="fallback" aria-hidden="true"><img id="fallbackImg" alt=""></div>
 
       <div class="layer deco" aria-hidden="true">
@@ -66,14 +69,18 @@
           <p class="pill-green">Prepárate para vivir una innovadora experiencia de sabores</p>
           <div class="hero-cta">
             <a class="btn btn-white" href="#sabor-1" data-jump="1">Ver sabores</a>
-            <a class="btn btn-wa" href="https://wa.me/573124308706?text=Hola%20Helados%20Nini%2C%20quiero%20hacer%20un%20pedido" target="_blank" rel="noopener">Pedir por WhatsApp</a>
+            <a class="btn btn-dark" href="#negocios">Nini en tu negocio</a>
           </div>
         </div>
         <div class="scroll-hint" aria-hidden="true"><span></span>Desliza</div>
       </div>
 
       <div class="layer front" id="front"></div>
-      <ol class="dots" id="dots" aria-label="Ir a un sabor"></ol>
+      <div class="rail" id="rail" role="group" aria-label="Recorrer los sabores: toca o arrastra">
+        <div class="rail-track"><i class="rail-fill"></i><ol class="rail-ticks" id="ticks"></ol>
+          <div class="rail-thumb"><span class="rail-label"><img id="railImg" alt="" width="34" height="40"><b id="railName"></b></span></div>
+        </div>
+      </div>
     </div>
     <div class="stage-anchors" id="anchors" aria-hidden="true"></div>
   </section>
@@ -81,18 +88,42 @@
   <!-- MARQUESINA -->
   <div class="marquee" aria-hidden="true"><div class="track" id="marquee"></div></div>
 
-  <!-- SABORES -->
-  <section class="flavors" id="sabores">
+  <!-- SABORES: la carta en un vistazo -->
+  <section class="carta" id="sabores">
     <div class="wrap">
       <div class="sec-head">
-        <h2 class="tag-pink">Nuestros sabores</h2>
-        <p class="lead">15 sabores artesanales para antojarse</p>
+        <h2 class="tag-white">Nuestros sabores</h2>
+        <p class="lead light">15 sabores artesanales para antojarse</p>
+        <p class="hint-light">Toca un helado para verlo en 3D</p>
       </div>
-      <div class="grid" id="grid"></div>
-      <div class="all">
-        <h3>La carta completa</h3>
-        <ul class="chips" id="chips"></ul>
+      <div class="collage" id="collage"></div>
+      <p class="also">Y también: <b>Guanabanazo</b> · <b>Asaí</b> · <b>Ahuyama</b></p>
+    </div>
+  </section>
+
+  <!-- HISTORIA (del video de Nini, 2024) -->
+  <section class="story" id="proyecto">
+    <div class="wrap">
+      <div class="story-head rv">
+        <p class="script pink">La historia de</p>
+        <h2>Helados Nini</h2>
+        <p class="story-lead">Helados Nini lleva el nombre de Nini. Es el sueño de una familia que lleva <b>más de cinco años</b> preparando helado casero y artesanal, y que no se ha rendido.</p>
       </div>
+      <ol class="timeline">
+        <li class="step rv" style="--c:var(--cyan)"><span class="n">1</span><h3>Villagarzón, Putumayo</h3><p>De allí somos. En familia empezamos a trabajar una idea de negocio: un helado artesanal, casero, hecho con amor.</p></li>
+        <li class="step rv" style="--c:var(--yellow)"><span class="n">2</span><h3>Contra viento y marea</h3><p>La pandemia, la situación económica y los problemas sociales pusieron a prueba el sueño. Seguimos adelante.</p></li>
+        <li class="step rv" style="--c:var(--lime)"><span class="n">3</span><h3>Un nuevo comienzo en Neiva</h3><p>Por situaciones ajenas a nuestra voluntad salimos de nuestro pueblo. En Neiva volvimos a empezar y llegaron nuestros primeros puntos de distribución.</p></li>
+        <li class="step rv" style="--c:var(--hot)"><span class="n">4</span><h3>El sueño</h3><p>Llegar a toda la ciudad, a todo el departamento y, ¿por qué no?, a todo el país. Ahí entra tu negocio.</p></li>
+      </ol>
+      <figure class="quote rv">
+        <blockquote>“Como familia trabajamos día a día para poder cumplir este sueño.”</blockquote>
+        <figcaption>Nini, el corazón de Helados Nini</figcaption>
+      </figure>
+      <ul class="stats">
+        <li class="rv"><b>+5</b><span>años haciendo helado artesanal</span></li>
+        <li class="rv"><b>5</b><span>personas, una sola familia</span></li>
+        <li class="rv"><b>15</b><span>sabores para antojarse</span></li>
+      </ul>
     </div>
   </section>
 
@@ -122,12 +153,77 @@
     </div>
   </section>
 
+  <!-- NEGOCIOS: nevera Nini en tu local -->
+  <section class="biz" id="negocios">
+    <div class="wrap biz-grid">
+      <div class="biz-copy">
+        <p class="kicker rv">Para tiendas, cafeterías, restaurantes y negocios</p>
+        <h2 class="rv">¿Tienes un negocio? <span>Ponle una nevera Nini</span></h2>
+        <p class="biz-lead rv">Llevamos la nevera de Helados Nini a tu local para que vendas helado artesanal a tus clientes. Así crecemos juntos y Nini llega a más rincones del Huila.</p>
+        <ul class="bens">
+          <li class="ben rv"><i style="--c:var(--hot)"><svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M6 8h12M9 11v4"/></svg></i><div><h3>Nosotros llevamos la nevera</h3><p>Ubicamos la nevera de Helados Nini en tu local, lista para vender.</p></div></li>
+          <li class="ben rv"><i style="--c:var(--lime)"><svg viewBox="0 0 24 24"><path d="M7 9a5 5 0 0 1 10 0v6H7Z"/><path d="M12 15v6"/></svg></i><div><h3>15 sabores artesanales</h3><p>Variedad para todos los antojos: de fresas con crema a bocadillo con queso.</p></div></li>
+          <li class="ben rv"><i style="--c:var(--cyan)"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-9.6A4 4 0 0 1 12 8a4 4 0 0 1 7 2.4C19 15.6 12 20 12 20Z"/></svg></i><div><h3>Hecho con amor, en familia</h3><p>Helado gourmet que cuida la calidad en sabor, textura y aroma.</p></div></li>
+        </ul>
+        <ol class="how rv">
+          <li><b>1</b>Cuéntanos de tu negocio</li>
+          <li><b>2</b>Hablamos y coordinamos</li>
+          <li><b>3</b>Llega tu nevera Nini</li>
+          <li><b>4</b>¡A vender helado!</li>
+        </ol>
+      </div>
+      <div class="biz-side">
+        <div class="fridge rv" id="fridge" aria-hidden="true"></div>
+        <form class="lead-form rv" id="leadForm" novalidate>
+          <h3>Quiero una nevera Nini</h3>
+          <label>Nombre del negocio<input name="negocio" required autocomplete="organization" placeholder="Ej.: Tienda La Esquina"></label>
+          <label>Tipo de negocio
+            <select name="tipo" required>
+              <option value="">Elige una opción</option>
+              <option>Tienda o minimercado</option><option>Cafetería o panadería</option><option>Restaurante</option>
+              <option>Colegio o universidad</option><option>Droguería</option><option>Otro</option>
+            </select>
+          </label>
+          <label>Barrio y municipio<input name="lugar" required placeholder="Ej.: Barrio Altico, Neiva"></label>
+          <label>Tu nombre<input name="nombre" required autocomplete="name" placeholder="¿Con quién hablamos?"></label>
+          <p class="form-err" id="formErr" role="alert"></p>
+          <button class="btn btn-wa" type="submit">Enviar por WhatsApp</button>
+          <p class="form-note">Se abrirá WhatsApp con tu mensaje listo para enviar.</p>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- PUNTOS DE VENTA -->
+  <section class="points" id="puntos">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 class="tag-pink">Puntos de venta</h2>
+        <p class="lead">¿Dónde encontrar Helados Nini?</p>
+      </div>
+      <div class="map-grid">
+        <div class="map-box rv">
+          <div id="map" class="map" role="region" aria-label="Mapa de puntos de venta de Helados Nini"></div>
+          <button class="map-unlock" id="mapUnlock" type="button">Toca para mover el mapa</button>
+          <p class="map-fail" id="mapFail" hidden>No pudimos cargar el mapa. Abajo tienes la lista de puntos.</p>
+        </div>
+        <div class="map-side">
+          <ul class="plist" id="plist"></ul>
+          <div class="next-point rv">
+            <p><b>¿Tu negocio puede ser el próximo punto Nini?</b></p>
+            <a class="btn btn-dark" href="#negocios">Quiero una nevera</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- CONTACTO -->
   <section class="contact" id="contacto">
     <div class="wrap">
       <div class="sec-head">
         <h2 class="tag-white">Contáctanos</h2>
-        <p class="lead light">Escríbenos y haz tu pedido</p>
+        <p class="lead light">Hablemos de tu negocio</p>
       </div>
       <div class="cards">
         <div class="ccard">
@@ -165,7 +261,7 @@
   </div>
 </footer>
 
-<a class="wa-float" href="https://wa.me/573124308706?text=Hola%20Helados%20Nini%2C%20quiero%20hacer%20un%20pedido" target="_blank" rel="noopener" aria-label="Escríbenos por WhatsApp">
+<a class="wa-float" href="https://wa.me/573124308706?text=Hola%20Helados%20Nini%2C%20quiero%20m%C3%A1s%20informaci%C3%B3n" target="_blank" rel="noopener" aria-label="Escríbenos por WhatsApp">
   <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3Zm0 23.6c-2 0-3.9-.5-5.6-1.5l-.4-.2-3.9 1 1-3.8-.3-.4A10.6 10.6 0 1 1 16 26.6Zm5.8-7.9c-.3-.2-1.9-.9-2.2-1-.3-.1-.5-.2-.7.2l-1 1.2c-.2.2-.4.2-.7.1-.3-.2-1.4-.5-2.6-1.6-1-.9-1.6-1.9-1.8-2.2-.2-.3 0-.5.1-.7l.5-.6.3-.5c.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.1 1.1-1.1 2.7s1.2 3.2 1.3 3.4c.2.2 2.3 3.5 5.5 4.9 2.7 1.1 3.3.9 3.9.8.6-.1 1.9-.8 2.2-1.5.3-.8.3-1.4.2-1.5l-.7-.4Z" fill="#fff"/></svg>
 </a>
 
