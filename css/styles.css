@@ -17,8 +17,8 @@
   --nav-h:76px;
 }
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:var(--nav-h);-webkit-text-size-adjust:100%}
-body{margin:0;background:#fff;color:var(--ink);font:500 17px/1.6 var(--body);overflow-x:clip}
+html{scroll-padding-top:var(--nav-h);-webkit-text-size-adjust:100%;text-size-adjust:100%;background:#dd3b8f;touch-action:manipulation;overscroll-behavior-y:none}
+body{margin:0;background:#fff;overscroll-behavior-y:none;color:var(--ink);font:500 17px/1.6 var(--body);overflow-x:clip}
 img{display:block;max-width:100%;height:auto}
 a{color:inherit}
 h1,h2,h3{margin:0;font-weight:800}
@@ -59,7 +59,7 @@ h1,h2,h3{margin:0;font-weight:800}
 
 /* ---------- Escenario 3D ---------- */
 .stage{position:relative;height:1400vh}
-.stage-sticky{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:var(--pink)}
+.stage-sticky{position:sticky;top:0;height:100vh;height:100dvh;overflow:hidden;background:var(--pink)}
 .layer{position:absolute;inset:0}
 .bg{background:var(--pink)}
 .waves{position:absolute;left:-30%;top:-30%;width:160%;height:160%;pointer-events:none;animation:drift 38s linear infinite alternate}
@@ -114,10 +114,14 @@ body.spinning,body.spinning *{cursor:grabbing!important;user-select:none;-webkit
 .fl-ui{position:absolute;left:0;right:0;bottom:calc(3.2vh + env(safe-area-inset-bottom,0px));display:grid;justify-items:center;gap:12px;padding:0 16px;opacity:0;visibility:hidden;will-change:transform,opacity}
 .fl-ui .tagline{margin:0;padding:14px 30px;border-radius:999px;background:var(--c);color:#fff;font:800 clamp(17px,2.1vw,30px)/1.2 var(--body);text-align:center;box-shadow:0 8px 0 rgba(0,0,0,.18);max-width:min(860px,94vw)}
 .fl-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
-.fl-ui .btn{pointer-events:auto;min-height:46px;font-size:15px;background:#fff;color:var(--c)}
+.fl-actions{gap:8px}
+.fl-ui .btn{pointer-events:auto;min-height:36px;padding:.5em 1em;gap:.4em;font-size:13px;background:#fff;color:var(--c);box-shadow:0 4px 0 rgba(0,0,0,.16)}
+.fl-ui .btn svg{width:15px;height:15px}
+.btn-all svg{fill:currentColor;stroke:none}
 .btn-back{display:none}
 body.returning .btn-back{display:inline-flex;background:var(--ink)!important;color:#fff!important}
-.btn-back svg{width:18px;height:18px}
+body.returning .btn-all{display:none}
+@media (min-width:900px){.fl-ui .btn{min-height:42px;font-size:15px;padding:.55em 1.2em}.fl-ui .btn svg{width:17px;height:17px}}
 .btn-skip svg{animation:nudge 1.6s ease-in-out infinite}
 @keyframes nudge{50%{transform:translateY(3px)}}
 @media (min-width:900px){.fl-ui{grid-auto-flow:column;justify-content:center;align-items:center;gap:16px}}
@@ -151,7 +155,7 @@ body.returning .btn-back{display:inline-flex;background:var(--ink)!important;col
   .hero-cta .btn{min-height:46px;font-size:15px}
   .scroll-hint{display:none}
   .pop{display:none}
-  .name{top:calc(var(--nav-h) + 1vh);font-size:clamp(44px,14vw,96px)}
+  .name{top:calc(var(--nav-h) + 1vh);font-size:clamp(44px,14vw,96px);height:1.84em;display:flex;align-items:center;justify-content:center} /* 1 o 2 líneas: siempre centrado en el mismo espacio */
   .arch{width:78vw;margin-bottom:15vh}
   .rail{height:54vh;width:46px;right:2px}
   .splash{width:38vw}
@@ -178,7 +182,7 @@ body.returning .btn-back{display:inline-flex;background:var(--ink)!important;col
 .ci{display:block;text-decoration:none;transform:rotate(var(--r));-webkit-tap-highlight-color:transparent}
 .ci:nth-child(4n+2){margin-top:70px}.ci:nth-child(4n+3){margin-top:20px}.ci:nth-child(4n+4){margin-top:95px}
 .ci-in{display:grid;justify-items:center}
-.ci img{width:100%;max-width:240px;filter:drop-shadow(14px 10px 0 var(--sh)) drop-shadow(0 22px 18px rgba(80,0,40,.28));animation:cfloat 5s ease-in-out infinite;animation-delay:var(--d,0s);transition:filter .3s;will-change:transform}
+.ci img{width:100%;max-width:240px;height:auto;aspect-ratio:800/1120;filter:drop-shadow(14px 10px 0 var(--sh)) drop-shadow(0 22px 18px rgba(80,0,40,.28));animation:cfloat 5s ease-in-out infinite;animation-delay:var(--d,0s);transition:filter .3s;will-change:transform}
 .ci:not(.inv) img{margin-bottom:-22%}
 .ci.inv img{margin-top:-22%}
 .ci:hover img,.ci:focus-visible img{filter:drop-shadow(20px 14px 0 var(--sh)) drop-shadow(0 28px 22px rgba(80,0,40,.32));animation-play-state:paused}

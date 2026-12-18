@@ -120,11 +120,13 @@ function buildContent() {
   $('#names').innerHTML = FLAVORS.map((f) => `<div class="name" style="--c:${f.c}">${esc(f.name)}</div>`).join('');
   const down = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M5 12l7 7 7-7"/></svg>';
   const back = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>';
+  const grid = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></svg>';
   $('#front').innerHTML = FLAVORS.map((f) => `
     <div class="fl-ui" style="--c:${f.c}">
       <p class="tagline">${esc(f.tag)}</p>
       <div class="fl-actions">
         <button class="btn btn-back" type="button" data-back>${back} Volver a la carta</button>
+        <a class="btn btn-all" href="#sabores">${grid} Ver todos los helados</a>
         <a class="btn btn-skip" href="#proyecto">Conoce el proyecto ${down}</a>
       </div>
     </div>`).join('');
@@ -134,7 +136,7 @@ function buildContent() {
   const r = rng(21);
   $('#collage').innerHTML = FLAVORS.map((f, i) => `
     <a class="ci${INV.has(f.slug) ? ' inv' : ''}" href="#sabor-${i + 1}" data-collage="${i + 1}" style="--sh:${f.c};--r:${((r() - 0.5) * 10).toFixed(1)}deg;--d:${(-i * 0.43).toFixed(2)}s" aria-label="Ver ${esc(f.name)} en 3D">
-      <span class="ci-in"><img src="${imgPath(f.slug)}" alt="Helado artesanal de ${esc(f.name)}" loading="lazy" decoding="async"><span class="ci-name">${esc(f.name)}</span></span>
+      <span class="ci-in"><img src="${imgPath(f.slug)}" alt="Helado artesanal de ${esc(f.name)}" width="800" height="1120" loading="lazy" decoding="async"><span class="ci-name">${esc(f.name)}</span></span>
     </a>`).join('');
   const words = ALL.map((n) => `<span>${esc(n)}</span>`).join('');
   $('#marquee').innerHTML = words + words;
@@ -255,6 +257,15 @@ function cacheUI() {
   ui.names = $$('#names .name'); ui.fronts = $$('#front .fl-ui'); ui.ticks = $$('#ticks button');
   ui.rail = $('#rail'); ui.railName = $('#railName');
   ui.deco = $('.deco'); ui.nav = $('#nav'); ui.grab = $('#grab');
+  ui.theme = $('meta[name="theme-color"]');
+}
+// Color de la pantalla completa (barras del navegador, zona bajo la barra flotante de Safari y rebote)
+let screenColor = '';
+function setScreenColor(c) {
+  if (c === screenColor) return;
+  screenColor = c;
+  document.documentElement.style.backgroundColor = c; stage.style.backgroundColor = c;
+  if (ui.theme) ui.theme.setAttribute('content', c);
 }
 let lastActive = -1, labelFor = -1, peekTimer = 0;
 function setRailLabel(i) {
@@ -298,6 +309,7 @@ function applyUI(st, s) {
     if (active >= 1) setRailLabel(active);
   }
   ui.rail.classList.toggle('show', s > 0.55 && s < N + 0.62);
+  if (!document.body.classList.contains('past-stage')) setScreenColor(col(active));
   if (active >= 1 && active !== lastActive) {
     ui.ticks.forEach((b, i) => b.classList.toggle('on', i + 1 === active));
     if (lastActive >= 1 && !ui.railDrag) { ui.rail.classList.add('peek'); clearTimeout(peekTimer); peekTimer = setTimeout(() => ui.rail.classList.remove('peek'), 1300); }
@@ -783,6 +795,7 @@ function initNav() {
     nav.classList.toggle('solid', b < 90);
     const past = b < innerHeight * 0.6;
     document.body.classList.toggle('past-stage', past);
+    if (past) setScreenColor('#ffffff');
     if (returnY != null && !teleporting && (past || rawS() < 0.5)) setReturning(false);
   };
   addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(upd); } }, { passive: true });
@@ -790,7 +803,15 @@ function initNav() {
 }
 
 // ---------- Arranque ----------
+// Sin zoom con pellizco (Safari en iPhone ignora user-scalable=no)
+function blockZoom() {
+  const stop = (e) => e.preventDefault();
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach((t) => document.addEventListener(t, stop, { passive: false }));
+  // el doble toque ya lo quita touch-action: manipulation (CSS)
+}
+
 (async function start() {
+  blockZoom();
   buildContent();
   cacheUI();
   sizeStage(true);
