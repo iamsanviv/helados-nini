@@ -169,9 +169,12 @@ const loadImg = (src) => new Promise((ok, ko) => { const im = new Image(); im.de
 
 // ---------- Estado de scroll del escenario ----------
 const stage = $('#inicio');
-let seg = innerHeight * SEG_VH, lastW = innerWidth, lastH = innerHeight;
+// Tamaño de la ventana de diseño: no cambia al pellizcar (innerWidth/innerHeight sí cambian en Safari)
+const vpW = () => document.documentElement.clientWidth || innerWidth;
+const vpH = () => document.documentElement.clientHeight || innerHeight;
+let seg = vpH() * SEG_VH, lastW = vpW(), lastH = vpH();
 function sizeStage(force) {
-  const w = innerWidth, h = innerHeight;
+  const w = vpW(), h = vpH();
   if (!force && w === lastW && Math.abs(h - lastH) < 140) return; // ignora la barra del móvil
   lastW = w; lastH = h; seg = h * SEG_VH;
   stage.style.height = `${h + SEGS * seg}px`;
@@ -356,7 +359,7 @@ addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; 
 
 // ---------- Poses del helado (en unidades del mundo) ----------
 function poses(visW, visH) {
-  const portrait = innerWidth / innerHeight < 0.9;
+  const portrait = vpW() / vpH() < 0.9;
   const fit = (frac, maxWfrac) => Math.min(frac * visH, maxWfrac * visW);
   const hero = portrait
     ? { x: 0, y: -visH * 0.2, s: fit(0.36, 0.56) }
@@ -483,11 +486,14 @@ async function initGL(texImgs, maskImgs) {
 
   let visW = 1, visH = 1, P, cw = 1, ch = 1;
   function resize() {
-    cw = canvas.clientWidth; ch = canvas.clientHeight;
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h || (w === cw && h === ch)) return;
+    cw = w; ch = h;
     renderer.setSize(cw, ch, false);
     camera.aspect = cw / ch; camera.updateProjectionMatrix();
     visH = 2 * Math.tan((camera.fov * Math.PI) / 360) * camera.position.z; visW = visH * camera.aspect;
     P = poses(visW, visH);
+    renderer.render(scene, camera); // sin cuadro en blanco al cambiar de tamaño
   }
   resize();
   new ResizeObserver(resize).observe(canvas);
@@ -635,7 +641,7 @@ function initFallback(srcs) {
     const st = fs.st; applyUI(st, fs.v);
     const sp = spinFor(st), t = easeIO(st.t);
     if (sp.tex !== cur) { cur = sp.tex; img.src = srcs[cur]; img.alt = FLAVORS[cur].name; }
-    const portrait = innerWidth / innerHeight < 0.9;
+    const portrait = vpW() / vpH() < 0.9;
     const hp = portrait ? [0, 13, 1.0] : [22, -6, 1.69], sh = portrait ? [0, 6, 1.05] : [0, 8, 1.25];
     const a = st.from === 0 ? hp : sh, b = st.to === 0 ? hp : sh;
     const x = lerp(a[0], b[0], t), y = lerp(a[1], b[1], t), s = lerp(a[2], b[2], t) * (1 - sp.dip);
@@ -731,6 +737,7 @@ function initMotion() {
   }
   if (!gsap) return;
   gsap.registerPlugin(ScrollTrigger);
+  ScrollTrigger.config({ ignoreMobileResize: true }); // la barra de Safari al aparecer/ocultarse no recalcula nada
   const mq = gsap.to('#marquee', { xPercent: -50, ease: 'none', duration: 38, repeat: -1 });
   if (RM) return;
 
@@ -807,6 +814,8 @@ function initNav() {
 function blockZoom() {
   const stop = (e) => e.preventDefault();
   ['gesturestart', 'gesturechange', 'gestureend'].forEach((t) => document.addEventListener(t, stop, { passive: false }));
+  // Dos dedos (o escala distinta de 1) = pellizco: se cancela. Con un dedo el scroll sigue igual.
+  document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 || (e.scale && e.scale !== 1)) e.preventDefault(); }, { passive: false });
   // el doble toque ya lo quita touch-action: manipulation (CSS)
 }
 

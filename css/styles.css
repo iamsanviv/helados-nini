@@ -17,7 +17,7 @@
   --nav-h:76px;
 }
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:var(--nav-h);-webkit-text-size-adjust:100%;text-size-adjust:100%;background:#dd3b8f;touch-action:manipulation;overscroll-behavior-y:none}
+html{overflow-x:clip;scroll-padding-top:var(--nav-h);-webkit-text-size-adjust:100%;text-size-adjust:100%;background:#dd3b8f;touch-action:manipulation;overscroll-behavior-y:none}
 body{margin:0;background:#fff;overscroll-behavior-y:none;color:var(--ink);font:500 17px/1.6 var(--body);overflow-x:clip}
 img{display:block;max-width:100%;height:auto}
 a{color:inherit}
@@ -59,7 +59,7 @@ h1,h2,h3{margin:0;font-weight:800}
 
 /* ---------- Escenario 3D ---------- */
 .stage{position:relative;height:1400vh}
-.stage-sticky{position:sticky;top:0;height:100vh;height:100dvh;overflow:hidden;background:var(--pink)}
+.stage-sticky{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:var(--pink)}
 .layer{position:absolute;inset:0}
 .bg{background:var(--pink)}
 .waves{position:absolute;left:-30%;top:-30%;width:160%;height:160%;pointer-events:none;animation:drift 38s linear infinite alternate}
