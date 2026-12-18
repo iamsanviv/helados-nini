@@ -347,7 +347,7 @@ function applyUI(st, s) {
     const y = (1 - v) * 70 * dir;
     const nm = ui.names[j], fr = ui.fronts[j];
     nm.style.opacity = v; nm.style.transform = `translateY(${y}px) scale(${0.92 + 0.08 * v})`;
-    fr.style.opacity = v; fr.style.transform = `translateY(${-y * 0.6}px)`;
+    fr.style.opacity = v; // la descripción no se mueve: solo aparece y desaparece
     fr.style.visibility = v < 0.02 ? 'hidden' : 'visible';
   }
   // Riel: el pulgar sigue el recorrido (mientras se arrastra, sigue al dedo)
@@ -415,11 +415,12 @@ function stageBounds() {
   const h = ui.sticky.clientHeight;
   return h && bot > top ? { top, bot, h } : null;
 }
-// Ajusta el helado dentro de la franja [abajo, arriba] (mundo): up/dn = cuánto sube (palito) y baja (base) por unidad de escala
-function fitBand(Bt, T, up, dn, maxS) {
-  const S = Math.min((T - Bt) / (up + dn), maxS);
-  return { x: 0, y: Bt + dn * S + (T - Bt - (up + dn) * S) / 2, s: S, k: 0.3, u: S / 1.2 };
-}
+// Cuánto sube (palito) y baja (base) cada foto desde el centro del vaso, por unidad de escala (medido en las máscaras)
+const EXT = {
+  'fresas-con-crema': [0.285, 0.328], 'veteado-de-mora': [0.578, 0.239], coco: [0.524, 0.227], 'casata-de-maracuya': [0.517, 0.241],
+  mani: [0.446, 0.243], chicle: [0.57, 0.225], 'nevado-de-cafe': [0.517, 0.235], arequipe: [0.592, 0.233],
+  'bocadillo-con-queso': [0.592, 0.235], 'cookies-and-cream': [0.471, 0.253], salpicon: [0.229, 0.351], maracumango: [0.454, 0.227],
+};
 function poses(visW, visH) {
   const portrait = vpW() / vpH() < 0.9;
   const fit = (frac, maxWfrac) => Math.min(frac * visH, maxWfrac * visW);
@@ -434,19 +435,21 @@ function poses(visW, visH) {
   // Portada: Fresas con crema ocupa 869 de 1400 px de alto en su textura y su centro queda 0.0207
   // por debajo del origen; se compensa para que se vea exactamente del tamaño de antes.
   const heroFresas = (o) => ({ x: o.x, y: o.y + 0.0207 * (o.s / 0.6207), s: o.s / 0.6207, k: 0.58 * 0.6207, u: o.s });
-  const out = { hero: heroFresas(hero), show: conv(show) };
-  out.showInv = out.show;
+  const base = conv(show);
+  const out = { hero: heroFresas(hero), flv: FLAVORS.map(() => base) };
   const B = portrait && stageBounds();
   if (B) {
-    // En móvil el helado siempre cabe entre el título y la descripción, sin taparla
-    const toW = (px) => visH / 2 - (px / B.h) * visH, T = toW(B.top + 4), Bt = toW(B.bot - 12), maxS = conv(show).s;
-    out.show = fitBand(Bt, T, 0.55, 0.27, maxS);       // palito arriba
-    out.showInv = fitBand(Bt, T, 0.27, 0.37, maxS);    // palito abajo (Fresas con crema, Salpicón)
+    // En móvil: todos del mismo tamaño, apoyados justo encima de la descripción (sin taparla)
+    // y sin pasar del título. La base de cada foto queda a la misma altura.
+    const toW = (px) => visH / 2 - (px / B.h) * visH, T = toW(B.top + 4), Bt = toW(B.bot - 14), PAD = 0.04;
+    const ext = FLAVORS.map((f) => EXT[f.slug] || [0.55, 0.25]);
+    const S = Math.min(base.s, ...ext.map(([up, dn]) => (T - Bt) / (up + dn + PAD)));
+    out.flv = ext.map(([, dn]) => ({ x: 0, y: Bt + (dn + PAD) * S, s: S, k: 0.3, u: S / 1.2 }));
   }
   return out;
 }
 function poseFor(st, P) {
-  const p = (i) => (i === 0 ? P.hero : INV.has(FLAVORS[i - 1].slug) ? P.showInv : P.show);
+  const p = (i) => (i === 0 ? P.hero : P.flv[i - 1]);
   const a = p(st.from), b = p(st.to), t = easeIO(st.t);
   return { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), s: lerp(a.s, b.s, t), k: lerp(a.k, b.k, t), u: lerp(a.u, b.u, t) };
 }
@@ -755,17 +758,27 @@ const NEIVA = [2.9273, -75.2819];
 async function initPoints() {
   let pts = [];
   try { const r = await fetch('data/puntos.json'); if (r.ok) pts = await r.json(); } catch { /* sin datos */ }
-  pts = pts.filter((p) => Number.isFinite(+p.lat) && Number.isFinite(+p.lng));
-  const gmaps = (p) => `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
+  // Los puntos sin coordenadas van en la lista con su dirección; en el mapa solo los que tienen coordenadas
+  const hasXY = (p) => p.lat != null && p.lng != null && Number.isFinite(+p.lat) && Number.isFinite(+p.lng);
+  const city = (p) => (p.municipio && p.municipio !== 'Huila' ? `${p.municipio}, Huila` : 'Huila');
+  const gmaps = (p) => (hasXY(p)
+    ? `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`
+    : p.direccion ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.nombre}, ${p.direccion}, ${city(p)}, Colombia`)}` : '');
+  const mapPts = pts.filter(hasXY);
   const list = $('#plist');
-  list.innerHTML = pts.length ? pts.map((p, i) => `
-    <li class="pcard rv" data-i="${i}">
+  list.innerHTML = pts.length ? pts.map((p) => `
+    <li class="pcard rv"${hasXY(p) ? ` data-i="${mapPts.indexOf(p)}"` : ''}>
       <img src="assets/img/logo-nini.webp" alt="" width="46" height="46">
       <div><h3>${esc(p.nombre)}</h3><p>${esc([p.direccion, p.municipio].filter(Boolean).join(' · '))}</p>${p.nota ? `<p class="pnote">${esc(p.nota)}</p>` : ''}
-      <a href="${gmaps(p)}" target="_blank" rel="noopener">Cómo llegar en Google Maps</a></div>
+      ${gmaps(p) ? `<a href="${gmaps(p)}" target="_blank" rel="noopener">Cómo llegar en Google Maps</a>` : ''}</div>
     </li>`).join('') : '<li class="pcard"><div><h3>Muy pronto</h3><p>Estamos actualizando nuestros puntos de venta.</p></div></li>';
 
   const box = $('#map');
+  pts = mapPts;
+  if (!pts.length) { // sin coordenadas todavía: solo la lista, a todo lo ancho
+    box.closest('.map-grid').classList.add('no-map');
+    return;
+  }
   const go = async () => {
     try {
       await loadCSS(`${LEAFLET}leaflet.css`); await loadJS(`${LEAFLET}leaflet.js`);
@@ -818,8 +831,8 @@ function initMotion() {
   const done = { clearProps: 'transform,translate,rotate,scale,opacity' };
   gsap.utils.toArray('.sec-head').forEach((el) => gsap.fromTo(el.children, { y: 60, opacity: 0 }, { y: 0, opacity: 1, stagger: 0.1, duration: 0.8, ease: 'power3.out', ...done, scrollTrigger: { trigger: el, start: 'top 85%' } }));
   gsap.set('.ci-in', { y: 80, opacity: 0, scale: 0.88 }); gsap.set('.rv', { y: 50, opacity: 0 });
-  ScrollTrigger.batch('.ci-in', { start: 'top 94%', onEnter: (els) => gsap.fromTo(els, { y: 80, opacity: 0, scale: 0.88 }, { y: 0, opacity: 1, scale: 1, stagger: 0.06, duration: 0.8, ease: 'back.out(1.4)', ...done }) });
-  ScrollTrigger.batch('.rv', { start: 'top 90%', onEnter: (els) => gsap.fromTo(els, { y: 50, opacity: 0 }, { y: 0, opacity: 1, stagger: 0.09, duration: 0.8, ease: 'power3.out', ...done }) });
+  ScrollTrigger.batch('.ci-in', { start: 'top 94%', onEnter: (els) => gsap.to(els, { y: 0, opacity: 1, scale: 1, stagger: 0.06, duration: 0.8, ease: 'back.out(1.4)', ...done }) });
+  ScrollTrigger.batch('.rv', { start: 'top 90%', onEnter: (els) => gsap.to(els, { y: 0, opacity: 1, stagger: 0.05, duration: 0.6, ease: 'power3.out', ...done }) });
   const line = $('.tl-line i');
   if (line) gsap.fromTo(line, { scaleY: 0 }, { scaleY: 1, ease: 'none', scrollTrigger: { trigger: '.timeline', start: 'top 70%', end: 'bottom 60%', scrub: 0.6 } });
   gsap.fromTo('.ccard', { y: 50, opacity: 0 }, { y: 0, opacity: 1, stagger: 0.1, duration: 0.8, ease: 'power3.out', ...done, scrollTrigger: { trigger: '.cards', start: 'top 85%' } });
