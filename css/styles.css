@@ -162,8 +162,8 @@ body.returning .btn-all{display:none}
   .script{transform:rotate(-4deg);transform-origin:center}
   .hero h1{font-size:clamp(54px,15vw,110px)}
   .pill-green{margin-top:16px;padding:12px 20px;font-size:16px}
-  .hero-cta{justify-content:center;margin-top:16px}
-  .hero-cta .btn{min-height:46px;font-size:15px}
+  .hero-cta{justify-content:center;margin-top:16px;flex-wrap:nowrap;gap:10px}
+  .hero-cta .btn{min-height:44px;font-size:15px;padding:0 1.05em;white-space:nowrap}
   .scroll-hint{display:none}
   .pop{display:none}
   .name{top:calc(var(--nav-h) + 2px);font-size:clamp(40px,13vw,96px);height:1.84em;display:flex;align-items:center;justify-content:center;padding:0 50px;white-space:normal} /* 1 o 2 líneas: siempre centrado en el mismo espacio */
@@ -171,6 +171,18 @@ body.returning .btn-all{display:none}
   .arch{width:78vw;margin-bottom:15vh}
   .rail{height:54vh;width:46px;right:2px}
   .splash{width:38vw}
+}
+@media(max-width:820px) and (orientation:portrait) and (max-height:720px){
+  .hero{padding-top:calc(var(--nav-h) + 4px)}
+  .hero .script{font-size:clamp(24px,4.4svh,34px)}
+  .hero h1{font-size:min(15vw,8.6svh)}
+  .pill-green{margin-top:10px;padding:10px 16px;font-size:14.5px}
+  .hero-cta{margin-top:12px}
+  .hero-cta .btn{min-height:40px}
+}
+@media(max-width:380px) and (orientation:portrait){
+  .hero-cta{gap:8px}
+  .hero-cta .btn{font-size:14px;padding:0 .9em}
 }
 
 /* ---------- Marquesina ---------- */

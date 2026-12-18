@@ -523,6 +523,21 @@ function poses(visW, visH) {
     const S = Math.min(base.s, ...ext.map(([up, dn]) => (T - Bt) / (up + dn + PAD)));
     out.flv = ext.map(([, dn]) => ({ x: 0, y: Bt + (dn + PAD) * S, s: S, k: 0.3, u: S / 1.2 }));
   }
+  // Portada en móvil: Fresas siempre debajo de los botones. Conserva su tamaño de siempre y solo
+  // baja o se achica si en esa pantalla (más baja o más angosta) no cabe entre el texto y el borde.
+  const copy = portrait && ui.sticky && $('.hero-copy');
+  if (copy) {
+    let top = 0, el = copy;
+    for (; el && el !== ui.sticky; el = el.offsetParent) top += el.offsetTop;
+    const h = ui.sticky.clientHeight;
+    if (el === ui.sticky && h) {
+      const toW = (px) => visH / 2 - (px / h) * visH, [up, dn] = EXT['fresas-con-crema'], PAD = 0.03;
+      const T = toW(top + copy.offsetHeight + 16), Bt = toW(h - 14), H0 = out.hero;
+      const G = Math.max(0.05, Math.min(H0.s, (T - Bt) / (up + dn + PAD)));
+      const y = clamp(H0.y, Bt + dn * G, Math.max(Bt + dn * G, T - up * G));
+      out.hero = { ...H0, y, s: G, u: H0.u * (G / H0.s) };
+    }
+  }
   return out;
 }
 function poseFor(st, P) {
