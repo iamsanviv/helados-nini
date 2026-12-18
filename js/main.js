@@ -238,7 +238,7 @@ function jumpTo(i, from) {
   // Corte: el helado cambia en este mismo cuadro y la página se desliza por debajo hasta su sitio.
   // Sin salto brusco de scroll (en algunos iPhone el escenario fijo se desplaza un cuadro y destella).
   vis.cur = i; vis.anim = null; vis.lock = i;
-  const release = () => { if (vis.lock === i) { vis.lock = null; vis.hi = vis.lo = rawS(); } };
+  const release = () => { if (vis.lock === i) { vis.lock = null; newGesture(); } };
   clearTimeout(vis.lockT); vis.lockT = setTimeout(release, 900);
   scrollToY(flavorY(i), { duration: 0.42, easing: (t) => 1 - (1 - t) ** 3, onComplete: release });
 }
@@ -260,15 +260,21 @@ function wanted(s, cur) {
   if (cur > 0 && s < restOf(cur) - TR_GATE && s < vis.hi - TR_GATE) return clamp(Math.round(s - REST), 0, cur - 1);
   return cur;
 }
+// Candado suave: un cambio por gesto. La inercia que sobra (dedo o rueda) no encadena más cambios;
+// la página se acomoda sola y el siguiente gesto vuelve a cambiar de inmediato.
+const gest = { used: false, settling: false };
+function newGesture() { gest.used = false; vis.hi = vis.lo = rawS(); }
 const visTarget = () => (vis.anim ? vis.anim.b : vis.cur);
 function frameState(now) {
   const s = rawS();
-  if (snap.on || RM) { snap.on = false; vis.lock = null; vis.cur = idxAt(s); vis.anim = null; vis.hi = vis.lo = s; }
+  if (snap.on || RM) { snap.on = false; vis.lock = null; gest.used = false; vis.cur = idxAt(s); vis.anim = null; vis.hi = vis.lo = s; }
   if (vis.lock !== null) { vis.hi = vis.lo = s; const v = restOf(vis.cur); stageS = v; return { sSm: v, st: { from: vis.cur, to: vis.cur, t: 0 }, v }; }
   if (!vis.anim) {
     vis.hi = Math.max(vis.hi, s); vis.lo = Math.min(vis.lo, s);
-    const d = wanted(s, vis.cur);
-    if (d !== vis.cur) vis.anim = { a: vis.cur, b: d, t0: now };
+    if (!gest.used && !gest.settling) {
+      const d = wanted(s, vis.cur);
+      if (d !== vis.cur) { vis.anim = { a: vis.cur, b: d, t0: now }; gest.used = true; }
+    }
   }
   if (vis.anim) {
     const { a, b, t0 } = vis.anim, k = clamp((now - t0) / 1000 / TR_DUR, 0, 1);
@@ -285,23 +291,31 @@ function frameState(now) {
 }
 // Al soltar (o al terminar la inercia) la página se acomoda en el helado que se está mostrando
 function initSettle() {
-  let idle = 0, touching = false, settling = false;
+  let idle = 0, touching = false;
   const settle = () => {
     if (touching || teleporting || ui.railDrag || RM) return;
+    if (vis.anim) { later(); return; } // espera a que termine la transición en curso
     const s = rawS();
-    if (s > restOf(N) + TR_GATE || stage.getBoundingClientRect().bottom < innerHeight * 0.5) return; // ya saliendo del escenario
+    if (s > restOf(N) + TR_GATE || stage.getBoundingClientRect().bottom < innerHeight * 0.5) { newGesture(); return; } // ya saliendo del escenario
     const y = stageTop() + restOf(visTarget()) * seg;
-    if (Math.abs(scrollY - y) < 2) return;
-    settling = true;
-    scrollToY(y, { duration: 0.45, easing: (t) => 1 - (1 - t) ** 3, onComplete: () => { settling = false; } });
+    if (Math.abs(scrollY - y) < 2) { newGesture(); return; }
+    gest.settling = true;
+    clearTimeout(gest.t); gest.t = setTimeout(() => { if (gest.settling) { gest.settling = false; newGesture(); } }, 800); // por si se interrumpe
+    scrollToY(y, { duration: 0.45, easing: (t) => 1 - (1 - t) ** 3, onComplete: () => { gest.settling = false; newGesture(); } });
   };
   const later = () => { clearTimeout(idle); idle = setTimeout(settle, 130); };
   addEventListener('scroll', later, { passive: true });
   addEventListener('touchstart', () => {
     touching = true; clearTimeout(idle);
-    if (vis.lock !== null) { vis.lock = null; vis.hi = vis.lo = rawS(); }
-    if (settling && window.__lenis) { settling = false; window.__lenis.scrollTo(scrollY, { immediate: true, force: true }); }
+    if (vis.lock !== null) vis.lock = null;
+    if (gest.settling && window.__lenis) window.__lenis.scrollTo(scrollY, { immediate: true, force: true });
+    gest.settling = false; newGesture();
   }, { passive: true });
+  // Rueda / trackpad: una pausa marca un gesto nuevo (la inercia del trackpad llega sin pausas)
+  let lastWheel = 0;
+  addEventListener('wheel', () => { const t = performance.now(); if (t - lastWheel > 220) { gest.settling = false; newGesture(); } lastWheel = t; }, { passive: true, capture: true });
+  addEventListener('keydown', (e) => { if (/^(Arrow|Page|Home|End| )/.test(e.key)) { gest.settling = false; newGesture(); } });
+  addEventListener('mousedown', () => { gest.settling = false; newGesture(); }, { passive: true });
   const up = () => { touching = false; later(); };
   addEventListener('touchend', up, { passive: true });
   addEventListener('touchcancel', up, { passive: true });
