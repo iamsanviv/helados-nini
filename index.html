@@ -25,6 +25,7 @@
   <p id="loadText">Preparando los sabores…</p>
 </div>
 
+<div class="wipe" id="wipe" aria-hidden="true"></div>
 <header class="nav" id="nav">
   <a class="brand" href="#inicio" aria-label="Helados Nini, inicio">
     <img src="assets/img/logo-nini.webp" alt="Logo Helados Nini" width="56" height="56">
@@ -32,7 +33,7 @@
   </a>
   <nav aria-label="Principal">
     <a href="#sabores">Sabores</a>
-    <a href="#proyecto">Historia</a>
+    <a href="#proyecto">Conócenos</a>
     <a href="#negocios">Negocios</a>
     <a href="#puntos">Puntos</a>
     <a href="#contacto">Contacto</a>
@@ -50,7 +51,7 @@
       <div class="layer arch-wrap" aria-hidden="true"><div class="arch" id="arch"></div></div>
 
       <canvas id="gl" aria-hidden="true"></canvas>
-      <div class="grab" id="grab" aria-hidden="true"><span class="grab-hint"><svg viewBox="0 0 24 24"><path d="M8 12 4 8l4-4M16 4l4 4-4 4M4 8h16"/></svg>Arrastra para girar</span></div>
+      <div class="grab" id="grab" aria-hidden="true"><span class="grab-hint"><svg viewBox="0 0 24 24"><path d="M8 12 4 8l4-4M16 4l4 4-4 4M4 8h16"/></svg><span class="grab-txt">Arrastra el helado para girarlo</span></span></div>
       <div class="layer fallback" id="fallback" aria-hidden="true"><img id="fallbackImg" alt=""></div>
 
       <div class="layer deco" aria-hidden="true">
@@ -78,7 +79,7 @@
       <div class="layer front" id="front"></div>
       <div class="rail" id="rail" role="group" aria-label="Recorrer los sabores: toca o arrastra">
         <div class="rail-track"><i class="rail-fill"></i><ol class="rail-ticks" id="ticks"></ol>
-          <div class="rail-thumb"><span class="rail-label"><img id="railImg" alt="" width="34" height="40"><b id="railName"></b></span></div>
+          <div class="rail-thumb"><span class="rail-label"><b id="railName"></b></span></div>
         </div>
       </div>
     </div>
@@ -101,7 +102,7 @@
     </div>
   </section>
 
-  <!-- HISTORIA (del video de Nini, 2024) -->
+  <!-- HISTORIA + QUIÉNES SOMOS (del video de Nini, 2024, y del portafolio) -->
   <section class="story" id="proyecto">
     <div class="wrap">
       <div class="story-head rv">
@@ -109,46 +110,48 @@
         <h2>Helados Nini</h2>
         <p class="story-lead">Helados Nini lleva el nombre de Nini. Es el sueño de una familia que lleva <b>más de cinco años</b> preparando helado casero y artesanal, y que no se ha rendido.</p>
       </div>
-      <ol class="timeline">
-        <li class="step rv" style="--c:var(--cyan)"><span class="n">1</span><h3>Villagarzón, Putumayo</h3><p>De allí somos. En familia empezamos a trabajar una idea de negocio: un helado artesanal, casero, hecho con amor.</p></li>
-        <li class="step rv" style="--c:var(--yellow)"><span class="n">2</span><h3>Contra viento y marea</h3><p>La pandemia, la situación económica y los problemas sociales pusieron a prueba el sueño. Seguimos adelante.</p></li>
-        <li class="step rv" style="--c:var(--lime)"><span class="n">3</span><h3>Un nuevo comienzo en Neiva</h3><p>Por situaciones ajenas a nuestra voluntad salimos de nuestro pueblo. En Neiva volvimos a empezar y llegaron nuestros primeros puntos de distribución.</p></li>
-        <li class="step rv" style="--c:var(--hot)"><span class="n">4</span><h3>El sueño</h3><p>Llegar a toda la ciudad, a todo el departamento y, ¿por qué no?, a todo el país. Ahí entra tu negocio.</p></li>
-      </ol>
-      <figure class="quote rv">
-        <blockquote>“Como familia trabajamos día a día para poder cumplir este sueño.”</blockquote>
-        <figcaption>Nini, el corazón de Helados Nini</figcaption>
-      </figure>
-      <ul class="stats">
-        <li class="rv"><b>+5</b><span>años haciendo helado artesanal</span></li>
-        <li class="rv"><b>5</b><span>personas, una sola familia</span></li>
-        <li class="rv"><b>15</b><span>sabores para antojarse</span></li>
-      </ul>
-    </div>
-  </section>
 
-  <!-- CONÓCENOS -->
-  <section class="about" id="conocenos">
-    <svg class="waves waves-about" id="wavesAbout" aria-hidden="true"></svg>
-    <div class="wrap">
-      <div class="about-title"><h2 class="script-title">¡Conócenos!</h2></div>
-      <div class="about-rows">
-        <article class="row">
-          <div class="splat"><svg viewBox="-60 -60 120 120" aria-hidden="true"><path class="splatPath"/></svg><h3>Quiénes<br>somos</h3></div>
+      <div class="story-grid">
+        <div class="tl">
+        <span class="tl-line" aria-hidden="true"><i></i></span>
+        <ol class="timeline">
+          <li class="step rv" style="--c:#0fb5bd"><span class="n">01</span><div><p class="k">El origen</p><h3>Villagarzón, Putumayo</h3><p>De allí somos. En familia empezamos a trabajar una idea de negocio: un helado artesanal, casero, hecho con amor.</p></div></li>
+          <li class="step rv" style="--c:#e3a21a"><span class="n">02</span><div><p class="k">La prueba</p><h3>Contra viento y marea</h3><p>La pandemia, la situación económica y los problemas sociales pusieron a prueba el sueño. Seguimos adelante.</p></div></li>
+          <li class="step rv" style="--c:#4caf2a"><span class="n">03</span><div><p class="k">Volver a empezar</p><h3>Un nuevo comienzo en Neiva</h3><p>Por situaciones ajenas a nuestra voluntad salimos de nuestro pueblo. En Neiva volvimos a empezar y llegaron nuestros primeros puntos de distribución.</p></div></li>
+          <li class="step rv" style="--c:var(--hot)"><span class="n">04</span><div><p class="k">Hacia dónde vamos</p><h3>El sueño</h3><p>Llegar a toda la ciudad, a todo el departamento y, ¿por qué no?, a todo el país. Ahí entra tu negocio.</p></div></li>
+        </ol>
+        </div>
+
+        <aside class="story-side">
+          <figure class="quote rv">
+            <img src="assets/img/logo-nini.webp" alt="Logo Helados Nini: Hecho con amor, Helado Artesanal" width="96" height="96" loading="lazy">
+            <blockquote>“Como familia trabajamos día a día para poder cumplir este sueño.”</blockquote>
+            <figcaption>Nini, el corazón de Helados Nini</figcaption>
+          </figure>
+          <ul class="stats">
+            <li class="rv"><b>+5</b><span>años haciendo helado artesanal</span></li>
+            <li class="rv"><b>5</b><span>personas, una sola familia</span></li>
+            <li class="rv"><b>15</b><span>sabores para antojarse</span></li>
+          </ul>
+        </aside>
+      </div>
+
+      <div class="values" id="conocenos">
+        <article class="val rv" style="--c:var(--pink)">
+          <span class="val-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c.6-3.2 2.8-5 6-5s5.4 1.8 6 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14.2c2.4.2 4 1.8 4.5 4.3"/></svg></span>
+          <h3>Quiénes somos</h3>
           <p>Somos una empresa familiar de cinco personas que fabrica y comercializa helado artesanal gourmet. Cuidamos la calidad de cada producto y soñamos con llegar a todo el país.</p>
         </article>
-        <article class="row rev">
-          <div class="splat"><svg viewBox="-60 -60 120 120" aria-hidden="true"><path class="splatPath"/></svg><h3>Misión</h3></div>
+        <article class="val rv" style="--c:#0fb5bd">
+          <span class="val-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg></span>
+          <h3>Misión</h3>
           <p>Ofrecer helados artesanales con un placer único en sabor, textura y aroma, con innovación, variedad y acciones que ayuden a mitigar el impacto ambiental.</p>
         </article>
-        <article class="row">
-          <div class="splat"><svg viewBox="-60 -60 120 120" aria-hidden="true"><path class="splatPath"/></svg><h3>Visión</h3></div>
+        <article class="val rv" style="--c:#e3a21a">
+          <span class="val-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></span>
+          <h3>Visión</h3>
           <p>Ser una empresa líder en helados artesanales, que brinde experiencias especiales en cada lugar de distribución, con calidad, responsabilidad social y mejora continua.</p>
         </article>
-      </div>
-      <div class="love">
-        <img src="assets/img/logo-nini.webp" alt="Logo Helados Nini: Hecho con amor, Helado Artesanal" width="220" height="220" loading="lazy">
-        <p><b>“Hecho con amor”</b> no es solo nuestra frase: nació en familia, y así seguimos preparando cada helado.</p>
       </div>
     </div>
   </section>

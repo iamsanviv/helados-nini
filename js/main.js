@@ -29,7 +29,9 @@ const HOLD = 0.55;          // fracción de cada tramo en que el sabor queda qui
 const SEG_VH = 0.85;        // alto de scroll por sabor (en pantallas)
 const SEGS = N + 0.65;      // tramos totales (portada + 12 sabores + cierre)
 const REST = HOLD * 0.45;   // punto de reposo dentro de cada tramo
+const MAX_SPEED = 2.4;      // sabores por segundo, como máximo, en el escenario (fluidez)
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const MOBILE = matchMedia('(pointer: coarse)').matches || innerWidth < 700;
 const TAU = Math.PI * 2;
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -41,11 +43,14 @@ const easeIO = (t) => (t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const mix = (a, b, t) => { const A = hex(a), B = hex(b); return `rgb(${A.map((v, i) => Math.round(lerp(v, B[i], t))).join(',')})`; };
-const imgPath = (slug) => `assets/img/helados/${slug}.webp`;
+const imgPath = (slug) => `assets/img/helados/${slug}.webp`;           // con transparencia (carta)
+const texPath = (slug) => `assets/img/helados/3d/${slug}.webp`;        // opaca, para el 3D
+const maskPath = (slug) => `assets/img/helados/3d/${slug}-m.png`;      // silueta, para el volumen
 const scrollToY = (y, opts = {}) => {
   if (window.__lenis) window.__lenis.scrollTo(y, { force: true, ...opts });
   else scrollTo({ top: y, behavior: opts.immediate || RM ? 'auto' : 'smooth' });
 };
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 // ---------- Decoración generada: ondas groovy y manchas ----------
 function rng(seed) { return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -108,23 +113,25 @@ function fridgeSVG() {
 // ---------- Contenido ----------
 function buildContent() {
   drawWaves($('#waves'));
-  drawWaves($('#wavesAbout'), { opacity: 0.22, seed: 9 });
   $('#splashA').setAttribute('d', splatPath(5));
-  $$('.splatPath').forEach((p, i) => p.setAttribute('d', splatPath(11 + i * 7)));
 
   $('#names').innerHTML = FLAVORS.map((f) => `<div class="name" style="--c:${f.c}">${esc(f.name)}</div>`).join('');
-  const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M5 12l7 7 7-7"/></svg>';
+  const down = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M5 12l7 7 7-7"/></svg>';
+  const back = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>';
   $('#front').innerHTML = FLAVORS.map((f) => `
     <div class="fl-ui" style="--c:${f.c}">
       <p class="tagline">${esc(f.tag)}</p>
-      <a class="btn btn-skip" href="#proyecto">Conoce el proyecto ${arrow}</a>
+      <div class="fl-actions">
+        <button class="btn btn-back" type="button" data-back>${back} Volver a la carta</button>
+        <a class="btn btn-skip" href="#proyecto">Conoce el proyecto ${down}</a>
+      </div>
     </div>`).join('');
   $('#ticks').innerHTML = FLAVORS.map((f, i) => `<li style="--i:${i}"><button type="button" style="--c:${f.c}" data-jump="${i + 1}" aria-label="Ver ${esc(f.name)}"></button></li>`).join('');
   $('#anchors').innerHTML = FLAVORS.map((f, i) => `<div id="sabor-${i + 1}"></div>`).join('');
 
   const r = rng(21);
   $('#collage').innerHTML = FLAVORS.map((f, i) => `
-    <a class="ci" href="#sabor-${i + 1}" data-jump="${i + 1}" style="--sh:${f.c};--r:${((r() - 0.5) * 10).toFixed(1)}deg;--d:${(-i * 0.43).toFixed(2)}s" aria-label="Ver ${esc(f.name)} en 3D">
+    <a class="ci" href="#sabor-${i + 1}" data-collage="${i + 1}" style="--sh:${f.c};--r:${((r() - 0.5) * 10).toFixed(1)}deg;--d:${(-i * 0.43).toFixed(2)}s" aria-label="Ver ${esc(f.name)} en 3D">
       <span class="ci-in"><img src="${imgPath(f.slug)}" alt="Helado artesanal de ${esc(f.name)}" loading="lazy" decoding="async"><span class="ci-name">${esc(f.name)}</span></span>
     </a>`).join('');
   const words = ALL.map((n) => `<span>${esc(n)}</span>`).join('');
@@ -133,23 +140,23 @@ function buildContent() {
 }
 
 // ---------- Precarga con progreso real (bytes) ----------
-async function preload(onProgress) {
-  const urls = FLAVORS.map((f) => imgPath(f.slug));
+async function preload(urls, onProgress) {
   const sizes = new Array(urls.length).fill(0), got = new Array(urls.length).fill(0);
   const report = () => {
     const total = sizes.reduce((a, b) => a + b, 0), done = got.reduce((a, b) => a + b, 0);
     onProgress(total ? done / total : 0, done);
   };
   const one = async (u, i) => {
+    const type = u.endsWith('.png') ? 'image/png' : 'image/webp';
     try {
       const res = await fetch(u);
       if (!res.ok) throw new Error(res.status);
-      sizes[i] = +res.headers.get('content-length') || 100000;
+      sizes[i] = +res.headers.get('content-length') || 60000;
       if (!res.body || !res.body.getReader) { const b = await res.blob(); got[i] = sizes[i]; report(); return URL.createObjectURL(b); }
       const reader = res.body.getReader(), chunks = [];
       for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); got[i] += value.length; report(); }
       got[i] = sizes[i] = Math.max(got[i], 1); report();
-      return URL.createObjectURL(new Blob(chunks, { type: 'image/webp' }));
+      return URL.createObjectURL(new Blob(chunks, { type }));
     } catch { return u; }
   };
   return Promise.all(urls.map(one));
@@ -169,24 +176,66 @@ function sizeStage(force) {
 const stageTop = () => stage.getBoundingClientRect().top + scrollY;
 const rawS = () => clamp(-stage.getBoundingClientRect().top / seg, 0, SEGS);
 function stateAt(s) {
+  s = clamp(s, 0, SEGS);
   const k = Math.floor(s), f = s - k;
   let from = Math.min(k, N), to = from, t = 0;
   if (f > HOLD && from < N) { to = from + 1; t = (f - HOLD) / (1 - HOLD); }
   return { from, to, t };
 }
-function jumpTo(i, duration = 1.6) {
-  scrollToY(stageTop() + (i + REST) * seg, { duration });
+// El escenario sigue al scroll con suavidad y con velocidad máxima: nunca "salta" sabores.
+const snap = { on: false };
+function stepS(cur, target, dt) {
+  if (snap.on || RM) { snap.on = false; return target; }
+  let step = (target - cur) * (1 - Math.exp(-dt * 6));
+  const cap = MAX_SPEED * dt;
+  step = clamp(step, -cap, cap);
+  const next = cur + step;
+  return Math.abs(target - next) < 0.0005 ? target : clamp(next, 0, SEGS);
 }
 
+// ---------- Transiciones: cortina de color para saltos largos ----------
+let teleporting = false;
+async function teleport(y, color = HERO_BG, from) {
+  if (teleporting) return;
+  teleporting = true;
+  const w = $('#wipe');
+  w.style.setProperty('--x', `${from ? from.x : innerWidth / 2}px`);
+  w.style.setProperty('--y', `${from ? from.y : innerHeight / 2}px`);
+  w.style.background = color;
+  w.classList.remove('out'); void w.offsetWidth; w.classList.add('in');
+  await wait(RM ? 0 : 430);
+  scrollToY(y, { immediate: true });
+  snap.on = true;
+  await wait(90);
+  w.classList.remove('in'); w.classList.add('out');
+  await wait(RM ? 0 : 560);
+  w.classList.remove('out');
+  teleporting = false;
+}
+// Desplazamiento cercano: suave. Lejano (pasaría por muchos sabores): cortina de color.
+function goTo(y, color, from) {
+  const dist = Math.abs(y - scrollY);
+  if (dist > innerHeight * 2.2 && !RM) return teleport(y, color, from);
+  scrollToY(y, { duration: clamp(0.55 + (dist / innerHeight) * 0.3, 0.55, 1.2), easing: (t) => 1 - (1 - t) ** 3 });
+}
+const flavorY = (i) => stageTop() + (i + REST) * seg;
+function jumpTo(i, from) { goTo(flavorY(i), i >= 1 ? FLAVORS[i - 1].bg : HERO_BG, from); }
+
 // ---------- Capa DOM sincronizada con el escenario ----------
-const ui = {};
+const ui = { railDrag: false };
 function cacheUI() {
   ui.bg = $('#stageBg'); ui.sticky = $('.stage-sticky'); ui.arch = $('#arch'); ui.hero = $('#hero');
   ui.names = $$('#names .name'); ui.fronts = $$('#front .fl-ui'); ui.ticks = $$('#ticks button');
-  ui.rail = $('#rail'); ui.railImg = $('#railImg'); ui.railName = $('#railName');
+  ui.rail = $('#rail'); ui.railName = $('#railName');
   ui.deco = $('.deco'); ui.nav = $('#nav'); ui.grab = $('#grab');
 }
-let lastActive = -1, peekTimer = 0;
+let lastActive = -1, labelFor = -1, peekTimer = 0;
+function setRailLabel(i) {
+  if (i === labelFor || i < 1) return;
+  labelFor = i;
+  ui.railName.textContent = FLAVORS[i - 1].name;
+  ui.rail.style.setProperty('--c', FLAVORS[i - 1].c);
+}
 function applyUI(st, s) {
   const { from, to, t } = st;
   const col = (i) => (i === 0 ? HERO_BG : FLAVORS[i - 1].bg);
@@ -215,38 +264,42 @@ function applyUI(st, s) {
     fr.style.opacity = v; fr.style.transform = `translateY(${-y * 0.6}px)`;
     fr.style.visibility = v < 0.02 ? 'hidden' : 'visible';
   }
-  // Riel de sabores: posición continua del pulgar
+  // Riel: el pulgar sigue el recorrido (mientras se arrastra, sigue al dedo)
   const active = t < 0.5 ? from : to;
-  const p = clamp((s - REST - 1) / (N - 1), 0, 1);
-  ui.rail.style.setProperty('--p', p.toFixed(4));
-  const show = s > 0.55 && s < N + 0.62;
-  ui.rail.classList.toggle('show', show);
+  if (!ui.railDrag) {
+    ui.rail.style.setProperty('--p', clamp((s - REST - 1) / (N - 1), 0, 1).toFixed(4));
+    if (active >= 1) setRailLabel(active);
+  }
+  ui.rail.classList.toggle('show', s > 0.55 && s < N + 0.62);
   if (active >= 1 && active !== lastActive) {
-    const f = FLAVORS[active - 1];
-    ui.rail.style.setProperty('--c', f.c);
-    ui.railImg.src = imgPath(f.slug); ui.railName.textContent = f.name;
     ui.ticks.forEach((b, i) => b.classList.toggle('on', i + 1 === active));
-    if (lastActive >= 1) { ui.rail.classList.add('peek'); clearTimeout(peekTimer); peekTimer = setTimeout(() => ui.rail.classList.remove('peek'), 1300); }
+    if (lastActive >= 1 && !ui.railDrag) { ui.rail.classList.add('peek'); clearTimeout(peekTimer); peekTimer = setTimeout(() => ui.rail.classList.remove('peek'), 1300); }
   }
   lastActive = active;
 }
 
-// Riel: tocar o arrastrar con el dedo para recorrer los sabores con fluidez
+// Riel: tocar o arrastrar con el dedo. El pulgar y el nombre siguen al dedo al instante;
+// el escenario los alcanza con un movimiento suave (velocidad limitada).
 function initRail() {
   const rail = ui.rail, track = $('.rail-track', rail);
-  let drag = false, lastS = 0;
-  const sAt = (y) => { const r = track.getBoundingClientRect(); return 1 + clamp((y - r.top) / r.height, 0, 1) * (N - 1) + REST; };
-  const go = (s) => { lastS = s; scrollToY(stageTop() + s * seg, { immediate: true }); };
+  let lastF = 1;
+  const fAt = (y) => { const r = track.getBoundingClientRect(); return 1 + clamp((y - r.top) / r.height, 0, 1) * (N - 1); };
+  const go = (f) => {
+    lastF = f;
+    rail.style.setProperty('--p', ((f - 1) / (N - 1)).toFixed(4));
+    setRailLabel(Math.round(f));
+    scrollToY(flavorY(f), { immediate: true });
+  };
   rail.addEventListener('pointerdown', (e) => {
     if (e.button > 0) return;
-    drag = true; rail.setPointerCapture(e.pointerId); rail.classList.add('drag');
-    go(sAt(e.clientY)); e.preventDefault();
+    ui.railDrag = true; rail.setPointerCapture(e.pointerId); rail.classList.add('drag');
+    go(fAt(e.clientY)); e.preventDefault();
   });
-  rail.addEventListener('pointermove', (e) => { if (drag) go(sAt(e.clientY)); });
+  rail.addEventListener('pointermove', (e) => { if (ui.railDrag) go(fAt(e.clientY)); });
   const end = () => {
-    if (!drag) return;
-    drag = false; rail.classList.remove('drag');
-    jumpTo(clamp(Math.round(lastS - REST), 1, N), 0.7);
+    if (!ui.railDrag) return;
+    ui.railDrag = false; rail.classList.remove('drag');
+    scrollToY(flavorY(Math.round(lastF)), { duration: 0.5 });
   };
   rail.addEventListener('pointerup', end);
   rail.addEventListener('pointercancel', end);
@@ -254,7 +307,7 @@ function initRail() {
   rail.addEventListener('click', (e) => { if (e.detail > 0) e.stopPropagation(); }, true); // el toque ya lo maneja el arrastre
 }
 
-// ---------- Puntero ----------
+// ---------- Puntero (inclinación suave con el mouse) ----------
 const ptr = { x: 0, y: 0, tx: 0, ty: 0 };
 addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; ptr.tx = (e.clientX / innerWidth) * 2 - 1; ptr.ty = (e.clientY / innerHeight) * 2 - 1; }, { passive: true });
 
@@ -275,8 +328,8 @@ function poseFor(st, P) {
   const a = p(st.from), b = p(st.to), t = easeIO(st.t);
   return { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), s: lerp(a.s, b.s, t) };
 }
-// Giro y sabor a mostrar según el estado. Entre sabores el helado se encoge al girar
-// y el cambio de sabor ocurre cuando está pequeño y de canto.
+// Giro y sabor según el estado. Entre sabores el helado se encoge al girar
+// y el cambio ocurre cuando está pequeño y de canto.
 function spinFor(st) {
   const { from, to, t } = st;
   const e = easeIO(t);
@@ -286,156 +339,44 @@ function spinFor(st) {
   return { rot, tex: e < 0.5 ? from - 1 : to - 1, dip: Math.sin(e * Math.PI) * 0.8 };
 }
 
-// ---------- Volumen 3D a partir de la foto ----------
-// Distancia euclidiana exacta (Felzenszwalb) para cada píxel dentro de la silueta.
-function edt(inside, W, H) {
-  const INF = 1e20, n = Math.max(W, H), f = new Float64Array(n), d = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1);
-  const out = new Float64Array(W * H);
-  for (let i = 0; i < W * H; i++) out[i] = inside[i] ? INF : 0;
-  const pass = (len, get, set) => {
-    for (let q = 0; q < len; q++) f[q] = get(q);
-    let k = 0; v[0] = 0; z[0] = -INF; z[1] = INF;
-    for (let q = 1; q < len; q++) {
-      let s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
-      while (s <= z[k]) { k--; s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]); }
-      k++; v[k] = q; z[k] = s; z[k + 1] = INF;
-    }
-    k = 0;
-    for (let q = 0; q < len; q++) { while (z[k + 1] < q) k++; d[q] = (q - v[k]) ** 2 + f[v[k]]; }
-    for (let q = 0; q < len; q++) set(q, d[q]);
-  };
-  for (let x = 0; x < W; x++) pass(H, (q) => out[q * W + x], (q, val) => { out[q * W + x] = val; });
-  for (let y = 0; y < H; y++) pass(W, (q) => out[y * W + q], (q, val) => { out[y * W + q] = val; });
-  for (let i = 0; i < W * H; i++) out[i] = Math.sqrt(out[i]);
-  return out;
+// ---------- Volumen: en un hilo de fondo (sin congelar la página) ----------
+function maskData(img) {
+  const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0);
+  const px = x.getImageData(0, 0, c.width, c.height).data, m = new Uint8Array(c.width * c.height);
+  for (let i = 0; i < m.length; i++) m[i] = px[i * 4];
+  return { mask: m, w: c.width, h: c.height };
 }
-function boxBlur(src, W, H, r) {
-  const tmp = new Float32Array(W * H), out = new Float32Array(W * H), n = 2 * r + 1;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let a = 0; for (let k = -r; k <= r; k++) a += src[y * W + clamp(x + k, 0, W - 1)]; tmp[y * W + x] = a / n; }
-  for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) { let a = 0; for (let k = -r; k <= r; k++) a += tmp[clamp(y + k, 0, H - 1) * W + x]; out[y * W + x] = a / n; }
-  return out;
-}
-
-// Medidas en unidades del mundo (alto de la foto = 1). El cuerpo del helado es casi un cubo:
-// grosor ≈ 0.5 (similar a su ancho); el palito es una lámina delgada.
-const BODY_HALF = 0.25, BODY_ROUND = 0.075, STICK_HALF = 0.017, STICK_ROUND = 0.017;
-
-function buildVolume(THREE, img, G) {
-  const aspect = img.naturalWidth / img.naturalHeight;
-  const MH = 300, MW = Math.round(MH * aspect);
-  const cv = document.createElement('canvas'); cv.width = MW; cv.height = MH;
-  const cx = cv.getContext('2d', { willReadFrequently: true });
-  cx.drawImage(img, 0, 0, MW, MH);
-  const px = cx.getImageData(0, 0, MW, MH).data;
-  const A = new Float32Array(MW * MH), inside = new Uint8Array(MW * MH);
-  for (let i = 0; i < MW * MH; i++) {
-    const x = i % MW, y = (i / MW) | 0;
-    A[i] = px[i * 4 + 3] / 255;
-    inside[i] = A[i] >= 0.5 && x > 0 && y > 0 && x < MW - 1 && y < MH - 1 ? 1 : 0;
-  }
-  const D = edt(inside, MW, MH); // en píxeles
-  // Cuerpo vs. palito: "apertura" de la silueta con un disco. Lo que sobrevive es el cuerpo
-  // (grueso); lo angosto que desaparece (el palito, las pestañas del vaso) queda delgado.
-  let maxD = 0; for (let i = 0; i < MW * MH; i++) if (D[i] > maxD) maxD = D[i];
-  const r0 = Math.min(0.11 * MH, maxD * 0.6);
-  const notCore = new Uint8Array(MW * MH);
-  for (let i = 0; i < MW * MH; i++) notCore[i] = D[i] > r0 ? 0 : 1;
-  const D2 = edt(notCore, MW, MH); // distancia al "núcleo" del cuerpo
-  let S = new Float32Array(MW * MH);
-  for (let i = 0; i < MW * MH; i++) { const dist = Math.max(0, D2[i] - r0) / MH; S[i] = 1 - smooth((dist - 0.03) / 0.05); }
-  S = boxBlur(S, MW, MH, 3);
-
-  const sample = (arr, u, v) => { // u,v en [0,1], v=0 arriba
-    const fx = clamp(u * MW - 0.5, 0, MW - 1), fy = clamp(v * MH - 0.5, 0, MH - 1);
-    const x0 = fx | 0, y0 = fy | 0, x1 = Math.min(x0 + 1, MW - 1), y1 = Math.min(y0 + 1, MH - 1), tx = fx - x0, ty = fy - y0;
-    return lerp(lerp(arr[y0 * MW + x0], arr[y0 * MW + x1], tx), lerp(arr[y1 * MW + x0], arr[y1 * MW + x1], tx), ty);
+function makeBuilder() {
+  let worker = null, seq = 0, chain = Promise.resolve();
+  const pending = new Map();
+  const local = (job) => (chain = chain.then(async () => {
+    if (!window.NiniVolume) await loadJS('js/volume.js');
+    await wait(16);
+    return window.NiniVolume.build(job.mask, job.w, job.h, job.G);
+  }));
+  try {
+    worker = new Worker('js/volume-worker.js');
+    worker.onmessage = (e) => { const p = pending.get(e.data.id); if (!p) return; pending.delete(e.data.id); if (e.data.error) p.ko(new Error(e.data.error)); else p.ok(e.data); };
+    worker.onerror = () => { worker = null; for (const p of pending.values()) p.ko(new Error('worker')); pending.clear(); };
+  } catch { worker = null; }
+  return (job) => {
+    if (!worker) return local(job);
+    return new Promise((ok, ko) => {
+      const id = ++seq, copy = job.mask.slice();
+      pending.set(id, { ok, ko });
+      worker.postMessage({ id, mask: copy.buffer, w: job.w, h: job.h, G: job.G }, [copy.buffer]);
+    }).catch(() => local(job));
   };
-  const GH = G, GW = Math.max(8, Math.round(G * aspect)), NV = (GW + 1) * (GH + 1);
-  const vu = new Float32Array(NV), vv = new Float32Array(NV), va = new Float32Array(NV), vin = new Uint8Array(NV);
-  for (let j = 0; j <= GH; j++) for (let i = 0; i <= GW; i++) {
-    const k = j * (GW + 1) + i; vu[k] = i / GW; vv[k] = j / GH; va[k] = sample(A, vu[k], vv[k]);
-    vin[k] = va[k] >= 0.5 && i > 0 && j > 0 && i < GW && j < GH ? 1 : 0;
-  }
-  // Vértices de fuera vecinos de la silueta: se "pegan" al contorno exacto (alfa = 0.5)
-  const active = new Uint8Array(NV), U = new Float32Array(NV), V = new Float32Array(NV), edge = new Uint8Array(NV);
-  for (let j = 0; j <= GH; j++) for (let i = 0; i <= GW; i++) {
-    const k = j * (GW + 1) + i;
-    U[k] = vu[k]; V[k] = vv[k];
-    if (vin[k]) { active[k] = 1; continue; }
-    let su = 0, sv = 0, c = 0;
-    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii > GW || jj > GH) continue;
-      const q = jj * (GW + 1) + ii; if (!vin[q]) continue;
-      const tt = clamp((0.5 - va[k]) / Math.max(va[q] - va[k], 1e-4), 0, 1);
-      su += lerp(vu[k], vu[q], tt); sv += lerp(vv[k], vv[q], tt); c++;
-    }
-    if (c) { active[k] = 1; edge[k] = 1; U[k] = su / c; V[k] = sv / c; }
-  }
-  // Altura (media) de cada vértice: pared recta + borde redondeado
-  const Zf = new Float32Array(NV);
-  for (let k = 0; k < NV; k++) {
-    if (!active[k]) continue;
-    const s = sample(S, U[k], V[k]);
-    const H = lerp(STICK_HALF, BODY_HALF, s), R = lerp(STICK_ROUND, BODY_ROUND, s), Wl = H - R;
-    const d = edge[k] ? 0 : Math.max(0, sample(D, U[k], V[k]) - 0.5) / MH;
-    const q = Math.min(d / R, 1);
-    Zf[k] = Wl + R * Math.sqrt(1 - (1 - q) * (1 - q));
-  }
-  // Triángulos de la cara frontal
-  const tris = [];
-  for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
-    const tl = j * (GW + 1) + i, tr = tl + 1, bl = tl + GW + 1, br = bl + 1;
-    const a = active[tl], b = active[tr], c = active[bl], d = active[br], n = a + b + c + d;
-    if (n === 4) tris.push(tl, bl, tr, tr, bl, br);
-    else if (n === 3) {
-      if (!a) tris.push(tr, bl, br); else if (!b) tris.push(tl, bl, br); else if (!c) tris.push(tl, br, tr); else tris.push(tl, bl, tr);
-    }
-  }
-  // Bordes libres → paredes laterales
-  const count = new Map(), dirEdge = new Map();
-  for (let t = 0; t < tris.length; t += 3) for (let e = 0; e < 3; e++) {
-    const a = tris[t + e], b = tris[t + (e + 1) % 3], key = a < b ? a * NV + b : b * NV + a;
-    count.set(key, (count.get(key) || 0) + 1); dirEdge.set(key, [a, b]);
-  }
-  const used = new Map(); const wall = [];
-  for (const [key, c] of count) if (c === 1) {
-    const [a, b] = dirEdge.get(key);
-    if (!used.has(a)) used.set(a, used.size); if (!used.has(b)) used.set(b, used.size);
-    wall.push(a, b);
-  }
-  const NW = used.size, total = NV * 2 + NW * 2;
-  const pos = new Float32Array(total * 3), uv = new Float32Array(total * 2);
-  const put = (idx, k, z) => { pos[idx * 3] = (U[k] - 0.5) * aspect; pos[idx * 3 + 1] = 0.5 - V[k]; pos[idx * 3 + 2] = z; uv[idx * 2] = U[k]; uv[idx * 2 + 1] = 1 - V[k]; };
-  for (let k = 0; k < NV; k++) { put(k, k, Zf[k]); put(NV + k, k, -Zf[k]); }
-  for (const [k, w] of used) { put(2 * NV + w * 2, k, Zf[k]); put(2 * NV + w * 2 + 1, k, -Zf[k]); }
-  const index = [];
-  for (let t = 0; t < tris.length; t += 3) {
-    index.push(tris[t], tris[t + 1], tris[t + 2]);
-    index.push(NV + tris[t], NV + tris[t + 2], NV + tris[t + 1]);
-  }
-  const capCount = index.length;
-  for (let e = 0; e < wall.length; e += 2) {
-    const fa = 2 * NV + used.get(wall[e]) * 2, fb = 2 * NV + used.get(wall[e + 1]) * 2;
-    index.push(fa, fa + 1, fb, fb, fa + 1, fb + 1);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  geo.setIndex(index);
-  geo.addGroup(0, capCount, 0);                       // caras con la foto
-  geo.addGroup(capCount, index.length - capCount, 1); // paredes con color suavizado
-  geo.computeVertexNormals();
-  geo.computeBoundingSphere();
-  return { geo, aspect };
 }
 
 // ---------- Escena 3D (Three.js) ----------
-async function initGL(images) {
+async function initGL(texImgs, maskImgs) {
   const THREE = await import('three');
   const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
   const canvas = $('#gl');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, MOBILE ? 1.75 : 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
@@ -446,31 +387,36 @@ async function initGL(images) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.6;
-
   scene.add(new THREE.HemisphereLight(0xffffff, 0xffc2da, 1.0));
   const key = new THREE.DirectionalLight(0xffffff, 2.0); key.position.set(3, 4, 6); scene.add(key);
-  const rimA = new THREE.DirectionalLight(0x9feeff, 1.3); rimA.position.set(-5, 1.5, -2); scene.add(rimA);
-  const rimB = new THREE.DirectionalLight(0xff7fbf, 1.1); rimB.position.set(5, -1, -2); scene.add(rimB);
+  const rimA = new THREE.DirectionalLight(0x9feeff, 1.2); rimA.position.set(-5, 1.5, -2); scene.add(rimA);
+  const rimB = new THREE.DirectionalLight(0xff7fbf, 1.0); rimB.position.set(5, -1, -2); scene.add(rimB);
 
-  const G = innerWidth < 700 ? 96 : 128;
-  function buildFlavor(img) {
-    const { geo, aspect } = buildVolume(THREE, img, G);
-    const map = new THREE.Texture(img); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = renderer.capabilities.getMaxAnisotropy(); map.needsUpdate = true;
-    const mat = new THREE.MeshPhysicalMaterial({ map, roughness: 0.52, metalness: 0, clearcoat: 0.16, clearcoatRoughness: 0.4 });
-    // Paredes: la misma foto en baja resolución (el color del borde se estira suave, sin rayas)
-    const lc = document.createElement('canvas'); lc.height = 48; lc.width = Math.max(8, Math.round(48 * aspect));
-    lc.getContext('2d').drawImage(img, 0, 0, lc.width, lc.height);
-    const side = new THREE.CanvasTexture(lc); side.colorSpace = THREE.SRGBColorSpace;
-    const wallMat = new THREE.MeshPhysicalMaterial({ map: side, roughness: 0.6, metalness: 0, clearcoat: 0.1, clearcoatRoughness: 0.5 });
-    return { mat: [mat, wallMat], geo, aspect };
-  }
-  const built = new Array(N);
-  const get = (i) => (built[i] ||= buildFlavor(images[i]));
+  // Materiales (foto opaca) y volúmenes (calculados en segundo plano)
+  const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const mats = texImgs.map((img) => {
+    const map = new THREE.Texture(img); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = aniso; map.needsUpdate = true;
+    return new THREE.MeshStandardMaterial({ map, roughness: 0.5, metalness: 0 });
+  });
+  const G = MOBILE ? 84 : 120;
+  const build = makeBuilder();
+  const built = new Array(N).fill(null), jobs = new Array(N);
+  const ensure = (i) => (jobs[i] ||= build({ ...maskData(maskImgs[i]), G }).then((r) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(r.pos, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(r.normal, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(r.uv, 2));
+    g.setIndex(new THREE.BufferAttribute(r.index, 1));
+    g.computeBoundingSphere(); g.computeBoundingBox();
+    built[i] = { geo: g, aspect: r.aspect };
+    return built[i];
+  }));
+  const first = await ensure(0);
+  for (let i = 1; i < N; i++) ensure(i);
 
   const group = new THREE.Group(); scene.add(group);
   const spinner = new THREE.Group(); group.add(spinner);
-  const first = get(0);
-  const body = new THREE.Mesh(first.geo, first.mat); spinner.add(body);
+  const body = new THREE.Mesh(first.geo, mats[0]); spinner.add(body);
 
   // Sombra suave
   const sc = document.createElement('canvas'); sc.width = sc.height = 128;
@@ -482,8 +428,8 @@ async function initGL(images) {
 
   // Gotas de leche que orbitan
   const DROPS = 9;
-  const drops = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.1 }), DROPS);
-  const dr = rng(42), dropData = Array.from({ length: DROPS }, () => ({ r: 0.55 + dr() * 0.25, a: dr() * TAU, sp: (0.12 + dr() * 0.25) * (dr() > 0.5 ? 1 : -1), y: (dr() - 0.5) * 0.9, size: 0.011 + dr() * 0.02, ph: dr() * 6 }));
+  const drops = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.15 }), DROPS);
+  const dr = rng(42), dropData = Array.from({ length: DROPS }, () => ({ r: 0.6 + dr() * 0.25, a: dr() * TAU, sp: (0.12 + dr() * 0.25) * (dr() > 0.5 ? 1 : -1), y: (dr() - 0.5) * 0.9, size: 0.011 + dr() * 0.02, ph: dr() * 6 }));
   scene.add(drops);
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3();
 
@@ -498,52 +444,91 @@ async function initGL(images) {
   resize();
   new ResizeObserver(resize).observe(canvas);
 
-  // Girar el helado con el dedo o el mouse (horizontal con el dedo; en vertical la página sigue bajando)
+  // ---- Girar el helado: solo si el dedo (o el mouse) toca el helado. Si no, la página baja. ----
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  let busy = false;
+  const onIceCream = (x, y) => {
+    if (busy) return false;
+    const r = canvas.getBoundingClientRect();
+    ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
+    body.updateWorldMatrix(true, false);
+    ray.setFromCamera(ndc, camera);
+    return ray.intersectObject(body, false).length > 0;
+  };
   const user = { ry: 0, rx: 0, vy: 0, vx: 0, drag: false, last: -1e9, px: 0, py: 0, t: 0 };
   const grab = ui.grab;
+  grab.querySelector('.grab-txt').textContent = MOBILE ? 'Toca el helado y gíralo' : 'Arrastra el helado para girarlo';
   if (sessionStorage.getItem('nini-giro')) grab.classList.add('used');
-  grab.addEventListener('pointerdown', (e) => {
-    if (e.button > 0) return;
-    user.drag = true; user.px = e.clientX; user.py = e.clientY; user.t = performance.now(); user.vx = user.vy = 0;
-    grab.setPointerCapture(e.pointerId); grab.classList.add('on');
-  });
-  grab.addEventListener('pointermove', (e) => {
+  const startDrag = (x, y) => { user.drag = true; user.px = x; user.py = y; user.t = performance.now(); user.vx = user.vy = 0; document.body.classList.add('spinning'); };
+  const moveDrag = (x, y) => {
+    const now = performance.now(), dt = Math.max(now - user.t, 8) / 1000, k = MOBILE ? 0.013 : 0.0105;
+    const dx = x - user.px, dy = y - user.py;
+    user.ry += dx * k; user.rx = clamp(user.rx + dy * k * 0.85, -1.2, 1.2);
+    user.vy = lerp(user.vy, (dx * k) / dt, 0.5); user.vx = lerp(user.vx, (dy * k * 0.85) / dt, 0.5);
+    user.px = x; user.py = y; user.t = now; user.last = now;
+    if (Math.hypot(dx, dy) > 2 && !grab.classList.contains('used')) { grab.classList.add('used'); sessionStorage.setItem('nini-giro', '1'); }
+  };
+  const endDrag = () => {
     if (!user.drag) return;
-    const now = performance.now(), dt = Math.max(now - user.t, 8) / 1000, k = 0.0115;
-    const dx = e.clientX - user.px, dy = e.clientY - user.py;
-    user.ry += dx * k; user.rx = clamp(user.rx + dy * k * 0.8, -1.1, 1.1);
-    user.vy = lerp(user.vy, (dx * k) / dt, 0.6); user.vx = lerp(user.vx, (dy * k * 0.8) / dt, 0.6);
-    user.px = e.clientX; user.py = e.clientY; user.t = now; user.last = now;
-    if (Math.abs(dx) > 2 && !grab.classList.contains('used')) { grab.classList.add('used'); sessionStorage.setItem('nini-giro', '1'); }
+    user.drag = false; user.last = performance.now(); document.body.classList.remove('spinning');
+    if (performance.now() - user.t > 90) user.vx = user.vy = 0;
+  };
+  const sticky = ui.sticky;
+  const blocked = (el) => el.closest('a,button,input,select,.rail,.hero-copy');
+  // Táctil: se decide al tocar. Si el dedo cae sobre el helado, el gesto lo gira; si no, se hace scroll normal.
+  let touchId = null;
+  sticky.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1 || blocked(e.target)) return;
+    const t = e.touches[0];
+    if (!onIceCream(t.clientX, t.clientY)) return;
+    touchId = t.identifier; startDrag(t.clientX, t.clientY);
+  }, { passive: true });
+  sticky.addEventListener('touchmove', (e) => {
+    if (touchId === null) return;
+    const t = [...e.changedTouches].find((x) => x.identifier === touchId);
+    if (!t) return;
+    e.preventDefault(); moveDrag(t.clientX, t.clientY);
+  }, { passive: false });
+  const touchEnd = (e) => { if (touchId !== null && [...e.changedTouches].some((x) => x.identifier === touchId)) { touchId = null; endDrag(); } };
+  sticky.addEventListener('touchend', touchEnd);
+  sticky.addEventListener('touchcancel', touchEnd);
+  // Mouse
+  sticky.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || e.button > 0 || blocked(e.target) || !onIceCream(e.clientX, e.clientY)) return;
+    e.preventDefault(); startDrag(e.clientX, e.clientY);
+    const mv = (ev) => moveDrag(ev.clientX, ev.clientY);
+    const up = () => { endDrag(); removeEventListener('pointermove', mv); removeEventListener('pointerup', up); };
+    addEventListener('pointermove', mv); addEventListener('pointerup', up);
   });
-  const endDrag = () => { if (!user.drag) return; user.drag = false; user.last = performance.now(); grab.classList.remove('on'); if (performance.now() - user.t > 90) { user.vx = user.vy = 0; } };
-  grab.addEventListener('pointerup', endDrag);
-  grab.addEventListener('pointercancel', endDrag);
-  grab.addEventListener('lostpointercapture', endDrag);
+  let hoverT = 0;
+  sticky.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || user.drag) return;
+    const now = performance.now(); if (now - hoverT < 120) return; hoverT = now;
+    sticky.classList.toggle('can-grab', !blocked(e.target) && onIceCream(e.clientX, e.clientY));
+  });
 
-  let cur = -1, sSm = rawS(), running = true, last = performance.now(), gx = 0, gy = 0, gw = 0, gh = 0;
+  let cur = 0, sSm = rawS(), lastApplied = -1, running = true, last = performance.now(), gx = 0, gy = 0, gw = 0, gh = 0;
   const io = new IntersectionObserver(([e]) => { running = e.isIntersecting; if (running) { last = performance.now(); requestAnimationFrame(frame); } });
   io.observe(stage);
 
   function frame(now) {
     if (!running) return;
-    const dt = Math.min((now - last) / 1000, 0.05); last = now;
+    const dt = clamp((now - last) / 1000, 0, 0.05); last = now;
     const time = now / 1000;
-    const target = rawS();
-    sSm = lerp(sSm, target, 1 - Math.exp(-dt * 9));
-    if (Math.abs(sSm - target) < 0.0005) sSm = target;
+    sSm = stepS(sSm, rawS(), dt);
     const st = stateAt(sSm);
-    applyUI(st, sSm);
+    if (sSm !== lastApplied) { applyUI(st, sSm); lastApplied = sSm; }
 
     ptr.x = lerp(ptr.x, ptr.tx, 1 - Math.exp(-dt * 4)); ptr.y = lerp(ptr.y, ptr.ty, 1 - Math.exp(-dt * 4));
     const pose = poseFor(st, P), sp = spinFor(st);
-    if (sp.tex !== cur) { cur = sp.tex; const b = get(cur); body.material = b.mat; body.geometry = b.geo; }
+    if (sp.tex !== cur && built[sp.tex]) { cur = sp.tex; body.geometry = built[cur].geo; body.material = mats[cur]; }
     const aspect = built[cur].aspect;
+    busy = sp.dip > 0.25;
 
     // Inercia y regreso suave a la pose cuando se suelta
     if (!user.drag) {
       user.ry += user.vy * dt; user.vy *= Math.exp(-dt * 2.6);
-      user.rx = clamp(user.rx + user.vx * dt, -1.1, 1.1); user.vx *= Math.exp(-dt * 4);
+      user.rx = clamp(user.rx + user.vx * dt, -1.2, 1.2); user.vx *= Math.exp(-dt * 4);
       if (now - user.last > 1700) {
         const home = Math.round(user.ry / TAU) * TAU, k = 1 - Math.exp(-dt * 2.2);
         user.ry = lerp(user.ry, home, k); user.rx = lerp(user.rx, 0, k);
@@ -564,33 +549,32 @@ async function initGL(images) {
     shadow.scale.set(ss * 1.0, ss * 0.42, 1);
     shadow.material.opacity = 0.85 - bob * 6;
 
-    dropData.forEach((d, i) => {
-      const a = d.a + time * d.sp * idle;
+    for (let i = 0; i < DROPS; i++) {
+      const d = dropData[i], a = d.a + time * d.sp * idle;
       v3.set(pose.x + Math.cos(a) * d.r * pose.s * 0.95, pose.y + (d.y + Math.sin(time * 0.9 + d.ph) * 0.06) * pose.s, Math.sin(a) * d.r * pose.s * 0.7);
       s3.setScalar(d.size * pose.s * (st.from === 0 && st.to === 0 ? 1 : 0.6));
       m4.compose(v3, q4, s3); drops.setMatrixAt(i, m4);
-    });
+    }
     drops.instanceMatrix.needsUpdate = true;
 
-    // Zona táctil sobre el helado (sigue su posición en pantalla)
+    // La pista "gira el helado" se ubica bajo el helado
     const ppu = ch / visH;
-    const hw = Math.max(0.5 * aspect, 0.3) * scl * ppu + 12, hh = 0.5 * scl * ppu + 12;
+    const hw = Math.max(0.5 * aspect, 0.3) * scl * ppu, hh = 0.5 * scl * ppu;
     const nx = (group.position.x / visW + 0.5) * cw - hw, ny = (0.5 - group.position.y / visH) * ch - hh;
     if (Math.abs(nx - gx) + Math.abs(ny - gy) + Math.abs(hw * 2 - gw) + Math.abs(hh * 2 - gh) > 1) {
       gx = nx; gy = ny; gw = hw * 2; gh = hh * 2;
       grab.style.transform = `translate(${gx.toFixed(1)}px,${gy.toFixed(1)}px)`; grab.style.width = `${gw.toFixed(1)}px`; grab.style.height = `${gh.toFixed(1)}px`;
     }
-    grab.classList.toggle('busy', sp.dip > 0.25);
+    grab.classList.toggle('busy', busy);
 
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
   }
-  // Prepara los demás sabores poco a poco, sin bloquear
-  let pre = 1;
-  const later = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 700 }) : setTimeout(fn, 60));
-  const idleBuild = () => { if (pre < N) { get(pre++); later(idleBuild); } };
-  setTimeout(idleBuild, 700);
   requestAnimationFrame(frame);
+  // Sube las texturas a la GPU poco a poco, para que el primer giro de cada sabor no tironee
+  const later = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 800 }) : setTimeout(fn, 80));
+  let up = 1; const upload = () => { if (up < N) { renderer.initTexture(mats[up++].map); later(upload); } };
+  later(upload);
 }
 
 // ---------- Plan B sin WebGL: el mismo recorrido con CSS 3D ----------
@@ -598,8 +582,8 @@ function initFallback(srcs) {
   document.documentElement.classList.add('no-gl');
   const img = $('#fallbackImg'); let cur = -1, sSm = rawS(), last = performance.now();
   const loop = (now) => {
-    const dt = Math.min((now - last) / 1000, 0.05); last = now;
-    sSm = lerp(sSm, rawS(), 1 - Math.exp(-dt * 9));
+    const dt = clamp((now - last) / 1000, 0, 0.05); last = now;
+    sSm = stepS(sSm, rawS(), dt);
     const st = stateAt(sSm); applyUI(st, sSm);
     const sp = spinFor(st), t = easeIO(st.t);
     if (sp.tex !== cur) { cur = sp.tex; img.src = srcs[cur]; img.alt = FLAVORS[cur].name; }
@@ -687,11 +671,12 @@ async function initPoints() {
   io.observe(box);
 }
 
-// ---------- Animaciones de las secciones (GSAP) ----------
+
+// ---------- Animaciones de las secciones ----------
 function initMotion() {
   const { gsap, ScrollTrigger, Lenis } = window;
   if (!RM && Lenis) {
-    const lenis = new Lenis({ lerp: 0.1, smoothWheel: true });
+    const lenis = new Lenis({ lerp: 0.12, smoothWheel: true, syncTouch: false });
     window.__lenis = lenis;
     if (gsap) { lenis.on('scroll', () => ScrollTrigger && ScrollTrigger.update()); gsap.ticker.add((t) => lenis.raf(t * 1000)); gsap.ticker.lagSmoothing(0); }
     else { const raf = (t) => { lenis.raf(t); requestAnimationFrame(raf); }; requestAnimationFrame(raf); }
@@ -699,50 +684,72 @@ function initMotion() {
   if (!gsap) return;
   gsap.registerPlugin(ScrollTrigger);
   const mq = gsap.to('#marquee', { xPercent: -50, ease: 'none', duration: 38, repeat: -1 });
-  if (!RM) ScrollTrigger.create({ onUpdate: (self) => { const v = Math.min(Math.abs(self.getVelocity()) / 400, 6); gsap.to(mq, { timeScale: 1 + v, duration: 0.2, overwrite: true }); gsap.to(mq, { timeScale: 1, duration: 1.2, delay: 0.2 }); } });
   if (RM) return;
 
   // Siempre con valores finales explícitos (fromTo) para que nada quede a medio camino
   const done = { clearProps: 'transform,translate,rotate,scale,opacity' };
-  gsap.utils.toArray('.sec-head').forEach((el) => gsap.fromTo(el.children, { y: 70, opacity: 0, rotate: -3 }, { y: 0, opacity: 1, rotate: 0, stagger: 0.12, duration: 0.9, ease: 'back.out(1.6)', ...done, scrollTrigger: { trigger: el, start: 'top 85%' } }));
-  gsap.set('.ci-in', { y: 90, opacity: 0, scale: 0.85 }); gsap.set('.rv', { y: 60, opacity: 0 });
-  ScrollTrigger.batch('.ci-in', { start: 'top 92%', onEnter: (els) => gsap.fromTo(els, { y: 90, opacity: 0, scale: 0.85 }, { y: 0, opacity: 1, scale: 1, stagger: 0.07, duration: 0.9, ease: 'back.out(1.5)', ...done }) });
-  ScrollTrigger.batch('.rv', { start: 'top 90%', onEnter: (els) => gsap.fromTo(els, { y: 60, opacity: 0 }, { y: 0, opacity: 1, stagger: 0.1, duration: 0.85, ease: 'power3.out', ...done }) });
-  gsap.fromTo('.script-title', { yPercent: -110 }, { yPercent: 0, duration: 1.1, ease: 'elastic.out(1,.6)', clearProps: 'transform', scrollTrigger: { trigger: '.about', start: 'top 75%' } });
-  gsap.utils.toArray('.row').forEach((row) => {
-    gsap.fromTo(row.querySelector('.splat svg'), { scale: 0, rotate: -120 }, { scale: 1, rotate: 0, duration: 1.1, ease: 'elastic.out(1,.55)', scrollTrigger: { trigger: row, start: 'top 82%' } });
-    gsap.fromTo(row.querySelector('.splat h3'), { scale: 0.3, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.7, delay: 0.25, ease: 'back.out(2)', ...done, scrollTrigger: { trigger: row, start: 'top 82%' } });
-    gsap.fromTo(row.querySelector('p'), { x: row.classList.contains('rev') ? -80 : 80, opacity: 0 }, { x: 0, opacity: 1, duration: 0.9, ease: 'power3.out', ...done, scrollTrigger: { trigger: row, start: 'top 82%' } });
-  });
-  gsap.fromTo('.love', { y: 80, opacity: 0, scale: 0.9 }, { y: 0, opacity: 1, scale: 1, duration: 1, ease: 'back.out(1.4)', ...done, scrollTrigger: { trigger: '.love', start: 'top 88%' } });
-  gsap.fromTo('.ccard', { x: (i) => (i % 2 ? 120 : -120), opacity: 0, rotate: (i) => (i % 2 ? 3 : -3) }, { x: 0, opacity: 1, rotate: 0, stagger: 0.12, duration: 0.9, ease: 'power3.out', ...done, scrollTrigger: { trigger: '.cards', start: 'top 85%' } });
-  gsap.to('.waves-about', { yPercent: -12, ease: 'none', scrollTrigger: { trigger: '.about', start: 'top bottom', end: 'bottom top', scrub: true } });
+  gsap.utils.toArray('.sec-head').forEach((el) => gsap.fromTo(el.children, { y: 60, opacity: 0 }, { y: 0, opacity: 1, stagger: 0.1, duration: 0.8, ease: 'power3.out', ...done, scrollTrigger: { trigger: el, start: 'top 85%' } }));
+  gsap.set('.ci-in', { y: 80, opacity: 0, scale: 0.88 }); gsap.set('.rv', { y: 50, opacity: 0 });
+  ScrollTrigger.batch('.ci-in', { start: 'top 94%', onEnter: (els) => gsap.fromTo(els, { y: 80, opacity: 0, scale: 0.88 }, { y: 0, opacity: 1, scale: 1, stagger: 0.06, duration: 0.8, ease: 'back.out(1.4)', ...done }) });
+  ScrollTrigger.batch('.rv', { start: 'top 90%', onEnter: (els) => gsap.fromTo(els, { y: 50, opacity: 0 }, { y: 0, opacity: 1, stagger: 0.09, duration: 0.8, ease: 'power3.out', ...done }) });
+  const line = $('.tl-line i');
+  if (line) gsap.fromTo(line, { scaleY: 0 }, { scaleY: 1, ease: 'none', scrollTrigger: { trigger: '.timeline', start: 'top 70%', end: 'bottom 60%', scrub: 0.6 } });
+  gsap.fromTo('.ccard', { y: 50, opacity: 0 }, { y: 0, opacity: 1, stagger: 0.1, duration: 0.8, ease: 'power3.out', ...done, scrollTrigger: { trigger: '.cards', start: 'top 85%' } });
 }
 
-// Navegación: enlaces internos, saltos a sabores, barra sólida y botón flotante
+// ---------- Navegación: enlaces, saltos a sabores, volver a la carta ----------
+let returnY = null;
+function setReturning(on) {
+  document.body.classList.toggle('returning', on);
+  if (!on) returnY = null;
+}
 function initNav() {
   document.addEventListener('click', (e) => {
+    const from = e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : null;
+    // Clic en un helado de la carta → su vista 3D, con opción de volver
+    const c = e.target.closest('[data-collage]');
+    if (c) {
+      e.preventDefault();
+      returnY = scrollY;
+      const i = +c.dataset.collage;
+      teleport(flavorY(i), FLAVORS[i - 1].bg, from).then(() => setReturning(true));
+      return;
+    }
+    if (e.target.closest('[data-back]')) {
+      e.preventDefault();
+      const y = returnY;
+      if (y == null) return;
+      teleport(y, '#dd3b8f', from).then(() => setReturning(false));
+      return;
+    }
     const j = e.target.closest('[data-jump]');
-    if (j) { e.preventDefault(); jumpTo(+j.dataset.jump); return; }
+    if (j) { e.preventDefault(); jumpTo(+j.dataset.jump, from); return; }
     const a = e.target.closest('a[href^="#"]');
     if (!a) return;
     const id = a.getAttribute('href').slice(1);
     const m = /^sabor-(\d+)$/.exec(id);
-    if (m) { e.preventDefault(); jumpTo(+m[1]); return; }
+    if (m) { e.preventDefault(); jumpTo(+m[1], from); return; }
     const el = id ? document.getElementById(id) : null;
     if (!el) return;
     e.preventDefault();
-    if (id === 'inicio') { scrollToY(0); return; }
-    if (window.__lenis) window.__lenis.scrollTo(el, { offset: -70, duration: 1.4 });
-    else el.scrollIntoView({ behavior: RM ? 'auto' : 'smooth' });
+    $('#nav').classList.remove('open');
+    if (id === 'inicio') { goTo(0, HERO_BG, from); return; }
+    const y = el.getBoundingClientRect().top + scrollY - 70;
+    const sec = getComputedStyle(el).backgroundColor;
+    goTo(y, sec && sec !== 'rgba(0, 0, 0, 0)' ? sec : '#fff6fb', from);
   });
   const nav = $('#nav');
+  let ticking = false;
   const upd = () => {
+    ticking = false;
     const b = stage.getBoundingClientRect().bottom;
     nav.classList.toggle('solid', b < 90);
-    document.body.classList.toggle('past-stage', b < innerHeight * 0.6);
+    const past = b < innerHeight * 0.6;
+    document.body.classList.toggle('past-stage', past);
+    if (returnY != null && !teleporting && (past || rawS() < 0.5)) setReturning(false);
   };
-  addEventListener('scroll', upd, { passive: true }); upd();
+  addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(upd); } }, { passive: true });
+  upd();
 }
 
 // ---------- Arranque ----------
@@ -758,20 +765,23 @@ function initNav() {
   applyUI(stateAt(rawS()), rawS());
 
   const bar = $('#loadBar'), txt = $('#loadText');
-  const srcs = await preload((p, bytes) => { bar.style.width = `${Math.round(p * 100)}%`; txt.textContent = `Preparando los sabores… ${(bytes / 1048576).toFixed(1)} MB`; });
-  txt.textContent = 'Sirviendo helados…';
   let ok = false;
-  try {
-    const images = await Promise.all(srcs.map(loadImg));
-    const probe = document.createElement('canvas');
-    if (!(probe.getContext('webgl2') || probe.getContext('webgl'))) throw new Error('sin WebGL');
-    await initGL(images);
-    ok = true;
-  } catch (err) {
-    console.warn('Modo sin 3D:', err);
+  const probe = document.createElement('canvas');
+  const hasGL = !!(probe.getContext('webgl2') || probe.getContext('webgl'));
+  if (hasGL) {
+    try {
+      const urls = [...FLAVORS.map((f) => texPath(f.slug)), ...FLAVORS.map((f) => maskPath(f.slug))];
+      const srcs = await preload(urls, (p, bytes) => { bar.style.width = `${Math.round(p * 100)}%`; txt.textContent = `Preparando los sabores… ${(bytes / 1048576).toFixed(1)} MB`; });
+      txt.textContent = 'Sirviendo helados…';
+      const imgs = await Promise.all(srcs.map(loadImg));
+      await initGL(imgs.slice(0, N), imgs.slice(N));
+      ok = true;
+    } catch (err) {
+      console.warn('Modo sin 3D:', err);
+    }
   }
-  if (!ok) initFallback(srcs);
+  if (!ok) initFallback(FLAVORS.map((f) => imgPath(f.slug)));
   initMotion();
   $('#loader').classList.add('done');
-  if (location.hash) { const m = /^#sabor-(\d+)$/.exec(location.hash); if (m) jumpTo(+m[1]); }
+  if (location.hash) { const m = /^#sabor-(\d+)$/.exec(location.hash); if (m) { scrollToY(flavorY(+m[1]), { immediate: true }); snap.on = true; } }
 })();
