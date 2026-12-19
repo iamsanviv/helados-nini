@@ -570,12 +570,12 @@ function makeBuilder() {
   let worker = null, seq = 0, chain = Promise.resolve();
   const pending = new Map();
   const local = (job) => (chain = chain.then(async () => {
-    if (!window.NiniVolume) await loadJS('js/volume.js?v=4');
+    if (!window.NiniVolume) await loadJS('js/volume.js?v=6');
     await wait(16);
     return window.NiniVolume.build(job.mask, job.w, job.h, job.G);
   }));
   try {
-    worker = new Worker('js/volume-worker.js?v=4');
+    worker = new Worker('js/volume-worker.js?v=6');
     worker.onmessage = (e) => { const p = pending.get(e.data.id); if (!p) return; pending.delete(e.data.id); if (e.data.error) p.ko(new Error(e.data.error)); else p.ok(e.data); };
     worker.onerror = () => { worker = null; for (const p of pending.values()) p.ko(new Error('worker')); pending.clear(); };
   } catch { worker = null; }
@@ -593,6 +593,7 @@ function makeBuilder() {
 async function initGL(texImgs, maskImgs) {
   const THREE = await import('three');
   const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
+  const { RoundedBoxGeometry } = await import('three/addons/geometries/RoundedBoxGeometry.js');
   const canvas = $('#gl');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, MOBILE ? 1.75 : 2));
@@ -627,7 +628,9 @@ async function initGL(texImgs, maskImgs) {
     g.setAttribute('uv', new THREE.BufferAttribute(r.uv, 2));
     g.setIndex(new THREE.BufferAttribute(r.index, 1));
     g.computeBoundingSphere(); g.computeBoundingBox();
-    built[i] = { geo: g, aspect: r.aspect };
+    // Tapa de plástico igual para todos (como la de Veteado de mora), centrada con el cuerpo
+    const lid = r.lid && { geo: new RoundedBoxGeometry(r.lid[3], r.lid[4], r.lid[5], 3, Math.min(0.012, r.lid[4] * 0.45)), x: r.lid[0], y: r.lid[1], rot: r.lid[2] };
+    built[i] = { geo: g, aspect: r.aspect, lid };
     return built[i];
   }));
   const first = await ensure(0);
@@ -636,6 +639,13 @@ async function initGL(texImgs, maskImgs) {
   const group = new THREE.Group(); scene.add(group);
   const spinner = new THREE.Group(); group.add(spinner);
   const body = new THREE.Mesh(first.geo, mats[0]); body.position.y = -BODY_CY; spinner.add(body);
+  const lidMesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: new THREE.Color('#ecebe2'), roughness: 0.38, metalness: 0 }));
+  body.add(lidMesh);
+  const setLid = (b) => {
+    lidMesh.visible = !!b.lid;
+    if (b.lid) { lidMesh.geometry = b.lid.geo; lidMesh.position.set(b.lid.x, b.lid.y, 0); lidMesh.rotation.set(0, 0, b.lid.rot); }
+  };
+  setLid(first);
 
   // Sombra suave
   const sc = document.createElement('canvas'); sc.width = sc.height = 128;
@@ -745,7 +755,7 @@ async function initGL(texImgs, maskImgs) {
 
     ptr.x = lerp(ptr.x, ptr.tx, 1 - Math.exp(-dt * 4)); ptr.y = lerp(ptr.y, ptr.ty, 1 - Math.exp(-dt * 4));
     const pose = poseFor(st, P), sp = spinFor(st);
-    if (sp.tex !== cur && built[sp.tex]) { cur = sp.tex; body.geometry = built[cur].geo; body.material = mats[cur]; }
+    if (sp.tex !== cur && built[sp.tex]) { cur = sp.tex; body.geometry = built[cur].geo; body.material = mats[cur]; setLid(built[cur]); }
     const aspect = built[cur].aspect;
     busy = sp.dip > 0.25;
 

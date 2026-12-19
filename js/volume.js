@@ -5,8 +5,9 @@
 (function (root) {
   'use strict';
   const BODY_HALF = 0.23, BODY_ROUND = 0.075, STICK_HALF = 0.017, STICK_ROUND = 0.017;
-  // Tapa de plástico del vaso: una placa que cubre todo el cuerpo y sobresale un poco por delante y por detrás
-  const LID_HALF = BODY_HALF + 0.02, LID_ROUND = 0.008;
+  // Tapa de plástico: la misma para todos los sabores (una placa blanca que se arma aparte, en la página).
+  // Aquí solo se ubica; la tapa de la foto queda delgada y escondida dentro de esa placa.
+  const LID_IN = BODY_HALF - 0.012, LID_OVER = 0.022, LID_WIDE = 1.1, LID_H = 0.048;
   const WALL_ROWS = 10;
   const WALL_DEPTH = 0.5;   // cuánto "dobla" la foto hacia la pared (1 = el grosor real)
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -51,7 +52,7 @@
       A[i] = mask[i] / 255;
       inside[i] = A[i] >= 0.5 && x > 0 && y > 0 && x < MW - 1 && y < MH - 1 ? 1 : 0;
     }
-    const D = edt(inside, MW, MH);
+    let D = edt(inside, MW, MH);
     // Cuerpo vs. palito: "apertura" con un disco; lo que sobrevive es el cuerpo grueso.
     let maxD = 0; for (let i = 0; i < NPX; i++) if (D[i] > maxD) maxD = D[i];
     const r0 = Math.min(0.11 * MH, maxD * 0.6);
@@ -65,6 +66,8 @@
     // Tapa: franja delgada en el extremo del cuerpo donde nace el palito. Se busca a lo largo del eje
     // cuerpo → palito, así sirve para paletas derechas, al revés o inclinadas.
     const Lw = new Float32Array(NPX);
+    let lid = null; // [x, y, giro, ancho, alto, fondo] de la placa, en unidades del modelo
+    const Nk = new Float32Array(NPX);
     {
       let cx = 0, cy = 0, cn = 0, sx = 0, sy = 0, sn = 0;
       const core = new Uint8Array(NPX);
@@ -107,6 +110,39 @@
         th = (Math.max(th, 10) + (edge - top)) * (MH / 500);
         const t1 = edge - OFF + 1, t0 = t1 - th;
         for (let i = 0; i < NPX; i++) if (inside[i] && T[i] <= t1 && T[i] >= t0) Lw[i] = 1;
+        // Placa: centrada con el cuerpo (no con la tapa de la foto, que puede salir corrida por la perspectiva)
+        const sc = MH / 500, px = -ay, py = ax, Cs = [];
+        for (let i = 0; i < NPX; i++) if (inside[i] && T[i] < t0 - 3 * sc && T[i] >= t0 - 14 * sc) Cs.push(((i % MW) - cx) * px + (((i / MW) | 0) - cy) * py);
+        if (Cs.length > 20) {
+          Cs.sort((p, q) => p - q);
+          const cMin = Cs[Math.floor(Cs.length * 0.01)], cMax = Cs[Math.floor(Cs.length * 0.99)];
+          const mid = (cMin + cMax) / 2, wPx = (cMax - cMin) * LID_WIDE, lo = t0 - 5 * sc, hi = t1 + 1, tc = (lo + hi) / 2;
+          // fuera del ancho de la placa, el ala de la tapa de la foto se quita (no asoma por los lados)
+          let cut = 0;
+          for (let i = 0; i < NPX; i++) {
+            if (!inside[i] || T[i] < lo - 16 * sc || T[i] > hi) continue; // también un poco hacia el cuerpo: alas inclinadas en la foto
+            const c = ((i % MW) - cx) * px + (((i / MW) | 0) - cy) * py;
+            if (Math.abs(c - mid) > wPx / 2 - 1.5) { inside[i] = 0; A[i] = 0; cut++; }
+          }
+          // hombros del palito justo encima de la tapa: se recortan para que el palito entre recto a la placa
+          const Ss = [];
+          for (let i = 0; i < NPX; i++) if (inside[i] && T[i] > hi + 18 * sc && T[i] <= hi + 40 * sc) Ss.push(((i % MW) - cx) * px + (((i / MW) | 0) - cy) * py);
+          if (Ss.length > 30) {
+            Ss.sort((p, q) => p - q);
+            const sMin = Ss[Math.floor(Ss.length * 0.02)], sMax = Ss[Math.floor(Ss.length * 0.98)], sMid = (sMin + sMax) / 2, sHalf = (sMax - sMin) / 2 + 1;
+            for (let i = 0; i < NPX; i++) {
+              if (!inside[i] || T[i] <= hi || T[i] > hi + 18 * sc) continue;
+              const c = ((i % MW) - cx) * px + (((i / MW) | 0) - cy) * py;
+              if (Math.abs(c - sMid) > sHalf) { inside[i] = 0; A[i] = 0; cut++; }
+            }
+          }
+          if (cut) D = edt(inside, MW, MH);
+          // base del palito (justo encima de la tapa): sus cantos toman el color del palito, no el del sabor de abajo
+          for (let i = 0; i < NPX; i++) if (inside[i] && T[i] > hi - 2 * sc && T[i] <= hi + 45 * sc) Nk[i] = 1;
+          // mismo grosor para todas, apoyada en el borde donde nace el palito
+          const tl = hi + 3.5 * sc - (LID_H * MH) / 2, Px = cx + ax * tl + px * mid, Py = cy + ay * tl + py * mid;
+          lid = [((Px + 0.5) / MW - 0.5) * aspect, 0.5 - (Py + 0.5) / MH, Math.atan2(-ax, -ay), wPx / MH, LID_H, 2 * (BODY_HALF + LID_OVER)];
+        }
         // borde de la tapa sin escalones, aunque esté inclinada (suavizado que no cuenta el exterior de la silueta)
         const inF = new Float32Array(NPX); for (let i = 0; i < NPX; i++) inF[i] = inside[i];
         const rb = Math.max(2, Math.round(MH / G)), lb = boxBlur(Lw, MW, MH, rb), ib = boxBlur(inF, MW, MH, rb);
@@ -149,7 +185,7 @@
     for (let k = 0; k < NV; k++) {
       if (!active[k]) continue;
       const s = sample(S, U[k], V[k]), l = smooth((sample(Lw, U[k], V[k]) - 0.25) / 0.5);
-      const H = lerp(lerp(STICK_HALF, BODY_HALF, s), LID_HALF, l), R = lerp(lerp(STICK_ROUND, BODY_ROUND, s), LID_ROUND, l), Wl = H - R;
+      const H = lerp(lerp(STICK_HALF, BODY_HALF, s), LID_IN, l), R = lerp(lerp(STICK_ROUND, BODY_ROUND, s), STICK_ROUND, l), Wl = H - R;
       const d = edge[k] ? 0 : Math.max(0, sample(D, U[k], V[k]) - 0.5) / MH;
       const q = Math.min(d / R, 1);
       Zf[k] = Wl + R * Math.sqrt(1 - (1 - q) * (1 - q));
@@ -207,7 +243,7 @@
     }
     for (const [k, w] of used) {
       const px = U[k] * MW - 0.5, py = V[k] * MH - 0.5, gx = dir[w * 2], gy = dir[w * 2 + 1];
-      const onLid = sample(Lw, U[k], V[k]) > 0.4; // los cantos de la tapa conservan el color del plástico
+      const onLid = sample(Lw, U[k], V[k]) > 0.4 || sample(Nk, U[k], V[k]) > 0.5; // tapa y base del palito: color del plástico
       for (let r = 0; r <= RW; r++) {
         const z = Zf[k] * (1 - (2 * r) / RW), depth = onLid ? 4 * (MH / 500) : (Zf[k] - Math.abs(z)) * MH * WALL_DEPTH;
         let dpx = depth, sx = px, sy = py;
@@ -253,7 +289,7 @@
         normal[o] = x / l; normal[o + 1] = y / l; normal[o + 2] = z / l;
       }
     }
-    return { pos, uv, normal, index: new Uint32Array(index), aspect };
+    return { pos, uv, normal, index: new Uint32Array(index), aspect, lid };
   }
 
   root.NiniVolume = { build };
