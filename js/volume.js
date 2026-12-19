@@ -99,11 +99,13 @@
         const e = Math.round(ts[Math.floor(ts.length * 0.995)]) + OFF; // extremo del cuerpo hacia el palito
         let top = e, wmax = 0;
         for (let q = e - 70; q <= e + 12; q++) if (q >= 0 && q < wid.length && wid[q] > wmax) { wmax = wid[q]; top = q; }
-        while (top + 1 < wid.length && wid[top + 1] >= wmax * 0.955) top++; // borde de la tapa del lado del palito
+        while (top + 1 < wid.length && wid[top + 1] >= wmax * 0.955) top++;
         let th = 0; while (th < 22 && wid[top - th] >= wmax * 0.955) th++;
         if (th < 6) th = 14;
-        th = Math.max(th, 10) * (MH / 500);
-        const t1 = top - OFF + 0.5, t0 = t1 - th;
+        // la tapa llega hasta el borde real (donde empieza el palito), aunque sus últimas filas sean más angostas
+        let edge = top; while (edge + 1 < wid.length && wid[edge + 1] >= wmax * 0.5) edge++;
+        th = (Math.max(th, 10) + (edge - top)) * (MH / 500);
+        const t1 = edge - OFF + 1, t0 = t1 - th;
         for (let i = 0; i < NPX; i++) if (inside[i] && T[i] <= t1 && T[i] >= t0) Lw[i] = 1;
         // borde de la tapa sin escalones, aunque esté inclinada (suavizado que no cuenta el exterior de la silueta)
         const inF = new Float32Array(NPX); for (let i = 0; i < NPX; i++) inF[i] = inside[i];
