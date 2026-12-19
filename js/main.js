@@ -570,12 +570,12 @@ function makeBuilder() {
   let worker = null, seq = 0, chain = Promise.resolve();
   const pending = new Map();
   const local = (job) => (chain = chain.then(async () => {
-    if (!window.NiniVolume) await loadJS('js/volume.js');
+    if (!window.NiniVolume) await loadJS('js/volume.js?v=3');
     await wait(16);
     return window.NiniVolume.build(job.mask, job.w, job.h, job.G);
   }));
   try {
-    worker = new Worker('js/volume-worker.js');
+    worker = new Worker('js/volume-worker.js?v=3');
     worker.onmessage = (e) => { const p = pending.get(e.data.id); if (!p) return; pending.delete(e.data.id); if (e.data.error) p.ko(new Error(e.data.error)); else p.ok(e.data); };
     worker.onerror = () => { worker = null; for (const p of pending.values()) p.ko(new Error('worker')); pending.clear(); };
   } catch { worker = null; }

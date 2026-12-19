@@ -1,5 +1,5 @@
 // Hilo de fondo: calcula el volumen 3D de cada helado sin congelar la página.
-importScripts('volume.js');
+importScripts('volume.js?v=3');
 self.onmessage = (e) => {
   const { id, mask, w, h, G } = e.data;
   try {

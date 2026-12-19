@@ -5,6 +5,8 @@
 (function (root) {
   'use strict';
   const BODY_HALF = 0.23, BODY_ROUND = 0.075, STICK_HALF = 0.017, STICK_ROUND = 0.017;
+  // Tapa de plástico del vaso: una placa que cubre todo el cuerpo y sobresale un poco por delante y por detrás
+  const LID_HALF = BODY_HALF + 0.02, LID_ROUND = 0.008;
   const WALL_ROWS = 10;
   const WALL_DEPTH = 0.5;   // cuánto "dobla" la foto hacia la pared (1 = el grosor real)
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -60,6 +62,56 @@
     for (let i = 0; i < NPX; i++) { const dist = Math.max(0, D2[i] - r0) / MH; S[i] = 1 - smooth((dist - 0.03) / 0.05); }
     S = boxBlur(S, MW, MH, 3);
 
+    // Tapa: franja delgada en el extremo del cuerpo donde nace el palito. Se busca a lo largo del eje
+    // cuerpo → palito, así sirve para paletas derechas, al revés o inclinadas.
+    const Lw = new Float32Array(NPX);
+    {
+      let cx = 0, cy = 0, cn = 0, sx = 0, sy = 0, sn = 0;
+      const core = new Uint8Array(NPX);
+      for (let i = 0; i < NPX; i++) {
+        if (!inside[i]) continue;
+        const x = i % MW, y = (i / MW) | 0;
+        if (D[i] > r0 || D2[i] <= r0 + 0.5) { core[i] = 1; cx += x; cy += y; cn++; }
+        else if (D2[i] > r0 + 3) { sx += x; sy += y; sn++; }
+      }
+      if (cn && sn > NPX * 0.002) {
+        cx /= cn; cy /= cn; sx /= sn; sy /= sn;
+        // Eje: vertical hacia el lado del palito, girado al ángulo (±30°) donde el borde de la tapa es más nítido
+        const sgn = sy - cy >= 0 ? 1 : -1, OFF0 = Math.ceil(MH), bins = new Float32Array(2 * OFF0 + 1);
+        let ax = 0, ay = sgn, best = -1;
+        for (let deg = -30; deg <= 30; deg++) {
+          const r = (deg * Math.PI) / 180, bx = Math.sin(r) * sgn, by = Math.cos(r) * sgn;
+          bins.fill(0);
+          for (let i = 0; i < NPX; i += 1) if (inside[i]) { const q = Math.round(((i % MW) - cx) * bx + (((i / MW) | 0) - cy) * by) + OFF0; if (q >= 0 && q < bins.length) bins[q]++; }
+          let jump = 0; for (let q = 0; q + 3 < bins.length; q++) jump = Math.max(jump, bins[q] - bins[q + 3]);
+          if (jump > best + 0.5 || (Math.abs(jump - best) <= 0.5 && Math.abs(deg) < Math.abs(Math.asin(ax) * 57.3))) { best = Math.max(best, jump); ax = bx; ay = by; }
+        }
+        const T = new Float32Array(NPX), ts = [];
+        for (let i = 0; i < NPX; i++) {
+          if (!inside[i]) continue;
+          T[i] = ((i % MW) - cx) * ax + (((i / MW) | 0) - cy) * ay;
+          if (core[i]) ts.push(T[i]);
+        }
+        // ancho transversal a lo largo del eje; la tapa es la franja más ancha del lado del palito
+        const OFF = Math.ceil(MH), wid = new Float32Array(2 * OFF + 1);
+        for (let i = 0; i < NPX; i++) if (inside[i]) { const q = Math.round(T[i]) + OFF; if (q >= 0 && q < wid.length) wid[q]++; }
+        ts.sort((p, q) => p - q);
+        const e = Math.round(ts[Math.floor(ts.length * 0.995)]) + OFF; // extremo del cuerpo hacia el palito
+        let top = e, wmax = 0;
+        for (let q = e - 70; q <= e + 12; q++) if (q >= 0 && q < wid.length && wid[q] > wmax) { wmax = wid[q]; top = q; }
+        while (top + 1 < wid.length && wid[top + 1] >= wmax * 0.955) top++; // borde de la tapa del lado del palito
+        let th = 0; while (th < 22 && wid[top - th] >= wmax * 0.955) th++;
+        if (th < 6) th = 14;
+        th = Math.max(th, 10) * (MH / 500);
+        const t1 = top - OFF + 0.5, t0 = t1 - th;
+        for (let i = 0; i < NPX; i++) if (inside[i] && T[i] <= t1 && T[i] >= t0) Lw[i] = 1;
+        // borde de la tapa sin escalones, aunque esté inclinada (suavizado que no cuenta el exterior de la silueta)
+        const inF = new Float32Array(NPX); for (let i = 0; i < NPX; i++) inF[i] = inside[i];
+        const rb = Math.max(2, Math.round(MH / G)), lb = boxBlur(Lw, MW, MH, rb), ib = boxBlur(inF, MW, MH, rb);
+        for (let i = 0; i < NPX; i++) Lw[i] = ib[i] > 0.05 ? Math.min(1, lb[i] / ib[i]) : 0;
+      }
+    }
+
     // muestreo bilineal en coordenadas de píxel
     const at = (arr, fx, fy) => {
       fx = clamp(fx, 0, MW - 1); fy = clamp(fy, 0, MH - 1);
@@ -94,8 +146,8 @@
     const Zf = new Float32Array(NV);
     for (let k = 0; k < NV; k++) {
       if (!active[k]) continue;
-      const s = sample(S, U[k], V[k]);
-      const H = lerp(STICK_HALF, BODY_HALF, s), R = lerp(STICK_ROUND, BODY_ROUND, s), Wl = H - R;
+      const s = sample(S, U[k], V[k]), l = smooth((sample(Lw, U[k], V[k]) - 0.25) / 0.5);
+      const H = lerp(lerp(STICK_HALF, BODY_HALF, s), LID_HALF, l), R = lerp(lerp(STICK_ROUND, BODY_ROUND, s), LID_ROUND, l), Wl = H - R;
       const d = edge[k] ? 0 : Math.max(0, sample(D, U[k], V[k]) - 0.5) / MH;
       const q = Math.min(d / R, 1);
       Zf[k] = Wl + R * Math.sqrt(1 - (1 - q) * (1 - q));
@@ -153,8 +205,9 @@
     }
     for (const [k, w] of used) {
       const px = U[k] * MW - 0.5, py = V[k] * MH - 0.5, gx = dir[w * 2], gy = dir[w * 2 + 1];
+      const onLid = sample(Lw, U[k], V[k]) > 0.4; // los cantos de la tapa conservan el color del plástico
       for (let r = 0; r <= RW; r++) {
-        const z = Zf[k] * (1 - (2 * r) / RW), depth = (Zf[k] - Math.abs(z)) * MH * WALL_DEPTH;
+        const z = Zf[k] * (1 - (2 * r) / RW), depth = onLid ? 4 * (MH / 500) : (Zf[k] - Math.abs(z)) * MH * WALL_DEPTH;
         let dpx = depth, sx = px, sy = py;
         for (let tries = 0; tries < 8; tries++) {
           sx = px + gx * dpx; sy = py + gy * dpx;
