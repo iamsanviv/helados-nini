@@ -7,7 +7,7 @@
   const BODY_HALF = 0.23, BODY_ROUND = 0.075, STICK_HALF = 0.017, STICK_ROUND = 0.017;
   // Tapa de plástico: la misma para todos los sabores (una placa blanca que se arma aparte, en la página).
   // Aquí solo se ubica; la tapa de la foto queda delgada y escondida dentro de esa placa.
-  const LID_IN = BODY_HALF - 0.012, LID_OVER = 0.022, LID_WIDE = 1.1, LID_H = 0.048;
+  const LID_IN = BODY_HALF - 0.012, LID_OVER = 0.022, LID_W = 0.62, LID_H = 0.048; // misma forma para todas (la de Veteado de mora)
   const WALL_ROWS = 10;
   const WALL_DEPTH = 0.5;   // cuánto "dobla" la foto hacia la pared (1 = el grosor real)
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -116,7 +116,7 @@
         if (Cs.length > 20) {
           Cs.sort((p, q) => p - q);
           const cMin = Cs[Math.floor(Cs.length * 0.01)], cMax = Cs[Math.floor(Cs.length * 0.99)];
-          const mid = (cMin + cMax) / 2, wPx = (cMax - cMin) * LID_WIDE, lo = t0 - 5 * sc, hi = t1 + 1, tc = (lo + hi) / 2;
+          const mid = (cMin + cMax) / 2, wPx = LID_W * MH, lo = t0 - 5 * sc, hi = t1 + 1;
           // fuera del ancho de la placa, el ala de la tapa de la foto se quita (no asoma por los lados)
           let cut = 0;
           for (let i = 0; i < NPX; i++) {
@@ -141,7 +141,10 @@
           for (let i = 0; i < NPX; i++) if (inside[i] && T[i] > hi - 2 * sc && T[i] <= hi + 45 * sc) Nk[i] = 1;
           // mismo grosor para todas, apoyada en el borde donde nace el palito
           const tl = hi + 3.5 * sc - (LID_H * MH) / 2, Px = cx + ax * tl + px * mid, Py = cy + ay * tl + py * mid;
-          lid = [((Px + 0.5) / MW - 0.5) * aspect, 0.5 - (Py + 0.5) / MH, Math.atan2(-ax, -ay), wPx / MH, LID_H, 2 * (BODY_HALF + LID_OVER)];
+          let rot = Math.atan2(-ax, -ay);
+          // derecha (o al revés) salvo que la foto esté claramente inclinada, como Fresas con crema
+          if (Math.abs(rot) < 0.07) rot = 0; else if (Math.abs(Math.abs(rot) - Math.PI) < 0.07) rot = Math.PI;
+          lid = [((Px + 0.5) / MW - 0.5) * aspect, 0.5 - (Py + 0.5) / MH, rot, LID_W, LID_H, 2 * (BODY_HALF + LID_OVER)];
         }
         // borde de la tapa sin escalones, aunque esté inclinada (suavizado que no cuenta el exterior de la silueta)
         const inF = new Float32Array(NPX); for (let i = 0; i < NPX; i++) inF[i] = inside[i];

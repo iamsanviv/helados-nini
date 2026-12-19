@@ -7,18 +7,18 @@ const waLink = (msg) => `https://wa.me/${WA}?text=${encodeURIComponent(msg)}`;
 
 // Sabores con foto (páginas 4–15 del portafolio): fondo, color del nombre, arco y frase.
 const FLAVORS = [
-  { slug: 'fresas-con-crema', name: 'Fresas con crema', tag: 'Cremoso por dentro, pura fresa por encima', bg: '#ff9cc2', c: '#c4123f', arch: '#8f0d3a' },
-  { slug: 'veteado-de-mora', name: 'Veteado de mora', tag: 'Crema y mora en cada veta', bg: '#d9a3e0', c: '#6b1145', arch: '#5a1040' },
-  { slug: 'coco', name: 'Coco', tag: 'Cremosidad con sabor a playa', bg: '#8fdcf0', c: '#5a3a22', arch: '#0f7f9c' },
-  { slug: 'casata-de-maracuya', name: 'Casata de maracuyá', tag: 'Dulce, ácido y muy cremoso', bg: '#ffd24a', c: '#a83f00', arch: '#d95f00' },
-  { slug: 'mani', name: 'Maní', tag: 'Con trocitos de maní en cada mordisco', bg: '#f0cf98', c: '#7a3a22', arch: '#7a3a22' },
-  { slug: 'chicle', name: 'Chicle', tag: 'Color y sabor para volver a ser niño', bg: '#8fe6e0', c: '#c90f74', arch: '#0a8a86' },
-  { slug: 'nevado-de-cafe', name: 'Nevado de café', tag: 'Para los que no perdonan su cafecito', bg: '#d0a273', c: '#4a2a1c', arch: '#4a2a1c' },
-  { slug: 'arequipe', name: 'Arequipe', tag: 'El dulce que sabe a casa', bg: '#f2b56b', c: '#7a3c10', arch: '#7a3c10' },
-  { slug: 'bocadillo-con-queso', name: 'Bocadillo con queso', tag: 'La pareja más colombiana, hecha helado', bg: '#ff9a8a', c: '#981a1a', arch: '#981a1a' },
-  { slug: 'cookies-and-cream', name: 'Cookies and cream', tag: 'Para los que son team galleta', bg: '#c3cad6', c: '#23252b', arch: '#3a3f4b' },
-  { slug: 'salpicon', name: 'Salpicón', tag: 'Trozos de fruta, puro refresco', bg: '#b9e36b', c: '#c22a12', arch: '#ffd900' },
-  { slug: 'maracumango', name: 'Maracumango', tag: 'Maracuyá y mango, 100% refrescante', bg: '#7fd0ff', c: '#b84600', arch: '#0b62a8' },
+  { slug: 'fresas-con-crema', name: 'Fresas con crema', tag: 'Cremoso por dentro, pura fresa por encima', bg: '#ff9cc2', c: '#c4123f', arch: '#8f0d3a', lid: '#e5e8df' },
+  { slug: 'veteado-de-mora', name: 'Veteado de mora', tag: 'Crema y mora en cada veta', bg: '#d9a3e0', c: '#6b1145', arch: '#5a1040', lid: '#e5e8df' },
+  { slug: 'coco', name: 'Coco', tag: 'Cremosidad con sabor a playa', bg: '#8fdcf0', c: '#5a3a22', arch: '#0f7f9c', lid: '#e5e8df' },
+  { slug: 'casata-de-maracuya', name: 'Casata de maracuyá', tag: 'Dulce, ácido y muy cremoso', bg: '#ffd24a', c: '#a83f00', arch: '#d95f00', lid: '#eee96b' },
+  { slug: 'mani', name: 'Maní', tag: 'Con trocitos de maní en cada mordisco', bg: '#f0cf98', c: '#7a3a22', arch: '#7a3a22', lid: '#e0d603' },
+  { slug: 'chicle', name: 'Chicle', tag: 'Color y sabor para volver a ser niño', bg: '#8fe6e0', c: '#c90f74', arch: '#0a8a86', lid: '#e5e8df' },
+  { slug: 'nevado-de-cafe', name: 'Nevado de café', tag: 'Para los que no perdonan su cafecito', bg: '#d0a273', c: '#4a2a1c', arch: '#4a2a1c', lid: '#e5e8df' },
+  { slug: 'arequipe', name: 'Arequipe', tag: 'El dulce que sabe a casa', bg: '#f2b56b', c: '#7a3c10', arch: '#7a3c10', lid: '#e5e8df' },
+  { slug: 'bocadillo-con-queso', name: 'Bocadillo con queso', tag: 'La pareja más colombiana, hecha helado', bg: '#ff9a8a', c: '#981a1a', arch: '#981a1a', lid: '#e5e8df' },
+  { slug: 'cookies-and-cream', name: 'Cookies and cream', tag: 'Para los que son team galleta', bg: '#c3cad6', c: '#23252b', arch: '#3a3f4b', lid: '#e5e8df' },
+  { slug: 'salpicon', name: 'Salpicón', tag: 'Trozos de fruta, puro refresco', bg: '#b9e36b', c: '#c22a12', arch: '#ffd900', lid: '#68ce02' },
+  { slug: 'maracumango', name: 'Maracumango', tag: 'Maracuyá y mango, 100% refrescante', bg: '#7fd0ff', c: '#b84600', arch: '#0b62a8', lid: '#e0d603' },
 ];
 // Carta completa (página 3 del portafolio), en su orden.
 const ALL = ['Fresas con crema', 'Veteado de mora', 'Coco', 'Casata de maracuyá', 'Guanabanazo', 'Asaí', 'Maní', 'Chicle',
@@ -570,12 +570,12 @@ function makeBuilder() {
   let worker = null, seq = 0, chain = Promise.resolve();
   const pending = new Map();
   const local = (job) => (chain = chain.then(async () => {
-    if (!window.NiniVolume) await loadJS('js/volume.js?v=6');
+    if (!window.NiniVolume) await loadJS('js/volume.js?v=7');
     await wait(16);
     return window.NiniVolume.build(job.mask, job.w, job.h, job.G);
   }));
   try {
-    worker = new Worker('js/volume-worker.js?v=6');
+    worker = new Worker('js/volume-worker.js?v=7');
     worker.onmessage = (e) => { const p = pending.get(e.data.id); if (!p) return; pending.delete(e.data.id); if (e.data.error) p.ko(new Error(e.data.error)); else p.ok(e.data); };
     worker.onerror = () => { worker = null; for (const p of pending.values()) p.ko(new Error('worker')); pending.clear(); };
   } catch { worker = null; }
@@ -621,6 +621,8 @@ async function initGL(texImgs, maskImgs) {
   const G = MOBILE ? 104 : 144;
   const build = makeBuilder();
   const built = new Array(N).fill(null), jobs = new Array(N);
+  let lidGeoShared = null;
+  const lidGeo = (l) => (lidGeoShared ||= new RoundedBoxGeometry(l[3], l[4], l[5], 3, 0.012)); // una sola geometría: misma forma exacta
   const ensure = (i) => (jobs[i] ||= build({ ...maskData(maskImgs[i]), G }).then((r) => {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(r.pos, 3));
@@ -628,8 +630,8 @@ async function initGL(texImgs, maskImgs) {
     g.setAttribute('uv', new THREE.BufferAttribute(r.uv, 2));
     g.setIndex(new THREE.BufferAttribute(r.index, 1));
     g.computeBoundingSphere(); g.computeBoundingBox();
-    // Tapa de plástico igual para todos (como la de Veteado de mora), centrada con el cuerpo
-    const lid = r.lid && { geo: new RoundedBoxGeometry(r.lid[3], r.lid[4], r.lid[5], 3, Math.min(0.012, r.lid[4] * 0.45)), x: r.lid[0], y: r.lid[1], rot: r.lid[2] };
+    // Tapa de plástico: la misma forma para todos (la de Veteado de mora), centrada con el cuerpo y del color de su palito
+    const lid = r.lid && { geo: lidGeo(r.lid), x: r.lid[0], y: r.lid[1], rot: r.lid[2], color: FLAVORS[i].lid };
     built[i] = { geo: g, aspect: r.aspect, lid };
     return built[i];
   }));
@@ -643,7 +645,7 @@ async function initGL(texImgs, maskImgs) {
   body.add(lidMesh);
   const setLid = (b) => {
     lidMesh.visible = !!b.lid;
-    if (b.lid) { lidMesh.geometry = b.lid.geo; lidMesh.position.set(b.lid.x, b.lid.y, 0); lidMesh.rotation.set(0, 0, b.lid.rot); }
+    if (b.lid) { lidMesh.geometry = b.lid.geo; lidMesh.position.set(b.lid.x, b.lid.y, 0); lidMesh.rotation.set(0, 0, b.lid.rot); lidMesh.material.color.set(b.lid.color); }
   };
   setLid(first);
 
