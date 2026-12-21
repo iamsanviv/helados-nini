@@ -45,7 +45,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const mix = (a, b, t) => { const A = hex(a), B = hex(b); return `rgb(${A.map((v, i) => Math.round(lerp(v, B[i], t))).join(',')})`; };
 const imgPath = (slug) => `assets/img/helados/${slug}.webp`;           // con transparencia (carta)
-const texPath = (slug) => `assets/img/helados/3d/${slug}.webp?v=3`;    // opaca, para el 3D (v: palitos del color de su tapa)
+const texPath = (slug) => `assets/img/helados/3d/${slug}.webp?v=5`;    // opaca, para el 3D (v: palitos del color de su tapa)
 const maskPath = (slug) => `assets/img/helados/3d/${slug}-m.png`;      // silueta, para el volumen
 const scrollToY = (y, opts = {}) => {
   if (window.__lenis) window.__lenis.scrollTo(y, { force: true, ...opts });
@@ -609,7 +609,7 @@ async function initGL(texImgs, maskImgs) {
   scene.environmentIntensity = 0.6;
   scene.add(new THREE.HemisphereLight(0xffffff, 0xffc2da, 1.0));
   const key = new THREE.DirectionalLight(0xffffff, 2.0); key.position.set(3, 4, 6); scene.add(key);
-  const rimA = new THREE.DirectionalLight(0x9feeff, 1.2); rimA.position.set(-5, 1.5, -2); scene.add(rimA);
+  const rimA = new THREE.DirectionalLight(0xfff1e6, 1.0); rimA.position.set(-5, 1.5, -2); scene.add(rimA); // contorno cálido (el celeste teñía de verde la crema)
   const rimB = new THREE.DirectionalLight(0xff7fbf, 1.0); rimB.position.set(5, -1, -2); scene.add(rimB);
 
   // Materiales (foto opaca) y volúmenes (calculados en segundo plano)
