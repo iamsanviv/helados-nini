@@ -25,6 +25,14 @@ Cada lección: qué se vio, la causa real y la solución. Agrega las nuevas al f
 
 ## Geometría
 
+- **Foto en 3/4 de un plato redondo** (primera prueba real, pastel en sartén): no hace falta pedir otra foto;
+  la elipse de la superficie da el ángulo (sen θ = b/a) y permite armar un cilindro. El costado cerca de ±90°
+  trae lo que hay al lado (plato, servilleta, mango del sartén): usar solo el frente bien visible (±48–66°)
+  para todo el contorno. La tapa de `CylinderGeometry` mapea UV como uv.x = ½+½·z/r, uv.y = ½+½·x/r: la
+  textura de la tapa se genera girada a propósito (no es un error al verla en un visor de imágenes).
+- **Vista inicial**: un redondo visto de canto (rx = 0) no se entiende; abrir con la cámara a ~25° como en la
+  foto, y escalar para que quepa a lo ancho en el celular.
+
 - **Piezas que tapan a otras al girar** (una tapa delgada tapada por el cuerpo grueso): las piezas
   rígidas y repetidas (tapas, platos, bandejas) se modelan aparte, con la misma geometría para todos,
   centradas con el cuerpo (no con la foto, que trae perspectiva), y la parte de la foto se esconde dentro.

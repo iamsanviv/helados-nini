@@ -30,5 +30,16 @@ puede girar a ver de lado.
 
 ## En ángulo (3/4)
 
-No reconstruir con silueta: la silueta mezcla la cara de arriba y la de adelante y el volumen sale deformado.
-Pedir otra foto, o mostrar la foto plana con inclinación suave al mover el mouse o el teléfono.
+**Redondos → cilindro (`redondo.py`).** Probado:
+
+| Tipo | Medidas de la prueba | Notas |
+|---|---|---|
+| Pastel/pie en sartén de hierro (foto 1598×2000, cámara ≈25°) | elipse 800,1160,792,340 · costado 236 px · `--visible 48` · alto 0.165 | La masa que cae sobre el sartén se ve bien en el costado. Tomates y rúgula quedan pintados en la tapa |
+
+Sirve igual para tortas, cheesecakes, pizzas en molde, bowls (la boca del bowl es la elipse), tartas, flanes.
+Si el costado no es recto (bowl que se abre, torta con base más ancha), el cilindro es una aproximación:
+se podría usar un perfil (LatheGeometry) en una versión futura.
+
+**No redondos:** no reconstruir con silueta: la silueta mezcla la cara de arriba y la de adelante y el
+volumen sale deformado. Pedir otra foto, o mostrar la foto plana con inclinación suave al mover el mouse o el
+teléfono.

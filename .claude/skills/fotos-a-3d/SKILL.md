@@ -24,7 +24,8 @@ la técnica cambia por completo.
 |---|---|---|
 | De frente o de lado, objeto con forma clara (paleta, hamburguesa, botella, porción de torta) | **Silueta → volumen** (`cuerpo` según grosor) | Muy convincente al girar ±60° |
 | Desde arriba (plato servido, pizza, bowl, bandeja) | **Disco con relieve** (`--relieve`, `cuerpo` ~0.03, `reverso`) y mostrarlo inclinado (rx ≈ −55°) | Bien al inclinar; la comida sube en domos. No sirve para verlo de lado |
-| En ángulo (3/4), típica de menú | No reconstruir. Pide fotos de frente o desde arriba; o usa la foto plana con un leve efecto de inclinación (parallax) | Si se fuerza el volumen, sale deformado |
+| En ángulo (3/4) y el plato es **redondo** (sartén, torta, pie, pizza, bowl, tarta) | **Cilindro desde la elipse** (`scripts/redondo.py`): la elipse de la superficie da el ángulo de cámara; se endereza la tapa y se desenrolla el costado | Muy bueno, probado con un pastel en sartén. Lo de encima (tomates, hojas) queda pintado sobre la tapa |
+| En ángulo (3/4) y **no** redondo | No reconstruir con silueta. Pide fotos de frente o desde arriba; o usa la foto plana con un leve efecto de inclinación (parallax) | Si se fuerza el volumen, sale deformado |
 | Varias fotos alrededor o video | Fotogrametría / Gaussian splatting con herramientas externas | Fuera de esta skill: avisa y recomienda |
 | Objeto transparente o muy brillante (vidrio, gelatina, salsa líquida) | Silueta funciona para la forma, pero el brillo de la foto queda "pintado" | Avisa la limitación |
 
@@ -52,6 +53,22 @@ una colección deben usar el mismo `--lienzo` y `--ocupa` para verse del mismo t
 - `--relieve` (platos desde arriba): toma el color del plato en su borde exterior y levanta en domo lo que no
   es plato. `--relieve luz` usa el brillo (solo si lo claro es lo alto). Alimentos del mismo color que el plato
   (arroz blanco en plato blanco) no suben: avísalo o pide plato de otro color.
+
+## 3b. Redondo en ángulo (scripts/redondo.py)
+
+No necesita recorte: trabaja sobre la foto completa.
+
+1. Mide la elipse de la superficie de arriba (centro `cx,cy`, semiejes `a` horizontal y `b` vertical, en px) y
+   el alto visible del costado en el frente. Dibuja una cuadrícula sobre la foto para leer coordenadas.
+2. `python3 scripts/redondo.py foto.jpg salida/ --elipse cx,cy,a,b --costado H --solo-revisar` → mira
+   `revisar.png`: la elipse cian debe seguir el borde de la superficie y la curva magenta el fondo del costado.
+3. `python3 scripts/redondo.py foto.jpg salida/ --elipse ... --costado ... --nombre pastel` → tapa enderezada,
+   costado desenrollado y `pastel.json` con `alto` (alto/diámetro) y el ángulo de cámara.
+4. Visor: `visor.html?modo=cilindro&tapa=pastel-tapa.webp&lado=pastel-lado.webp&alto=0.165&plato=%23f3f1ec`.
+
+Cerca de los lados (±90°) el costado se ve de canto y la foto trae plato, servilleta o mango: por eso todo el
+contorno usa solo el frente bien visible (`--visible`, 66° por defecto; con 48° quedó limpio el pastel en
+sartén). La mitad de atrás se completa reflejando la de adelante.
 
 ## 4. Volumen (scripts/volumen.js)
 
