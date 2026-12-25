@@ -60,13 +60,23 @@ Image.fromarray(tapa.clip(0, 255).astype('uint8')).save(os.path.join(a.salida, f
 # Costado: columna u → ángulo φ = 2πu (0 = frente, crece hacia la derecha); fila 0 = borde de arriba
 SW = 2048; SH = max(64, int(round(SW * (h_px / math.cos(theta)) / (2 * math.pi * ea) * math.pi)))  # proporción real del costado
 SH = int(min(1024, SH * 2))
-u = (np.arange(SW, dtype=np.float32) + 0.5) / SW; phi = 2 * math.pi * u
-phi = np.where(np.cos(phi) < 0, math.pi - phi, phi)        # mitad de atrás: reflejo de la de adelante
-phi = np.arctan2(np.sin(phi), np.cos(phi)) * (a.visible / 90)   # cerca de ±90° el costado se ve de canto: se usa solo el frente bien visible
 v = (np.arange(SH, dtype=np.float32) + 0.5) / SH
-PX = cx + ea * np.sin(phi)[None, :] + 0 * v[:, None]
-PY = cy + eb * np.cos(phi)[None, :] + v[:, None] * h_px
-lado = bilinear(PX, PY)
+def tira(psi):   # costado visto en la foto, ψ en radianes dentro del frente bien visible
+    PX = cx + ea * np.sin(psi)[None, :] + 0 * v[:, None]; PY = cy + eb * np.cos(psi)[None, :] + v[:, None] * h_px
+    return bilinear(PX, PY)
+V = math.radians(a.visible)
+u = (np.arange(SW, dtype=np.float32) + 0.5) / SW
+phi = np.arctan2(np.sin(2 * math.pi * u), np.cos(2 * math.pi * u))      # -π..π, 0 = frente
+frente = tira(np.clip(phi, -math.pi / 2, math.pi / 2) * (V / (math.pi / 2)))
+# Atrás: no es espejo (repetiría las mismas manchas en el mismo sitio): la tira del frente recorrida en el mismo
+# sentido, corrida 40 % de su ancho; se funde con el frente en los costados (±90°).
+t = ((phi % (2 * math.pi)) - math.pi / 2) / math.pi                     # 0..1 a lo largo de la mitad de atrás
+tri = 1 - np.abs(2 * ((t + 0.4) % 1.0) - 1)                            # ida y vuelta: sin cortes
+psi_b = (tri * 2 - 1) * V
+atras = tira(psi_b)
+w_b = np.clip((np.abs(phi) - math.pi / 2) / math.radians(14) + 0.5, 0, 1)[None, :, None]
+w_b = w_b * w_b * (3 - 2 * w_b)
+lado = frente * (1 - w_b) + atras * w_b
 Image.fromarray(lado.clip(0, 255).astype('uint8')).save(os.path.join(a.salida, f'{a.nombre}-lado.webp'), quality=90)
 if a.relieve:
     # Lo que va encima, detectado por color sobre la tapa enderezada. Cada tipo sube distinto:
@@ -86,9 +96,26 @@ if a.relieve:
     rojo, verde, oscuro = limpio(rojo, 7), limpio(verde, 3), limpio(oscuro, 5)
     # cierre: cada pieza roja entera aunque tenga semillas, brillo o salsa encima
     rojo = np.array(Image.fromarray((rojo * 255).astype('uint8')).filter(ImageFilter.MaxFilter(13)).filter(ImageFilter.MinFilter(13))) > 127
-    alt = np.maximum.reduce([domo(rojo, 22) * 1.0, verde * 0.28, oscuro * 0.08]).astype(np.float32)
+    # cada pieza roja → una media esfera aparte en el visor (forma propia); el relieve queda para hojas y salsas
+    piezas = []
+    lab = np.zeros(rojo.shape, np.int32); n = 0
+    for y0, x0 in zip(*np.nonzero(rojo[::4, ::4])):
+        y0 *= 4; x0 *= 4
+        if lab[y0, x0] or not rojo[y0, x0]: continue
+        n += 1; pila = [(y0, x0)]; lab[y0, x0] = n; pts = []
+        while pila:
+            y, x = pila.pop(); pts.append((y, x))
+            for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                yy, xx = y + dy, x + dx
+                if 0 <= yy < N and 0 <= xx < N and rojo[yy, xx] and not lab[yy, xx]: lab[yy, xx] = n; pila.append((yy, xx))
+        if len(pts) < math.pi * (0.03 * N) ** 2: continue          # migas: menos de 3 % del diámetro de radio
+        P = np.array(pts, np.float32); cy_, cx_ = P.mean(0); area = len(pts)
+        piezas.append({'u': round(float((cx_ + 0.5) / N), 4), 'v': round(float(1 - (cy_ + 0.5) / N), 4), 'r': round(float(math.sqrt(area / math.pi) / N), 4)})
+    json.dump(piezas, open(os.path.join(a.salida, f'{a.nombre}-piezas.json'), 'w'))
+    alt = np.maximum.reduce([verde * 0.28, oscuro * 0.08]).astype(np.float32)
     alt = np.array(Image.fromarray((alt * 255).astype('uint8')).filter(ImageFilter.GaussianBlur(3)))
     Image.fromarray(alt).resize((512, 512), Image.LANCZOS).save(os.path.join(a.salida, f'{a.nombre}-relieve.png'))
+    print(f'piezas (tomates): {len(piezas)}')
     print(f'relieve: rojos {100 * rojo.mean():.1f}% · verdes {100 * verde.mean():.1f}% · oscuros {100 * oscuro.mean():.1f}% de la tapa')
 alto = (h_px / math.cos(theta)) / (2 * ea)                  # alto real / diámetro
 json.dump({'alto': round(alto, 4), 'angulo_camara': round(math.degrees(theta), 1), 'elipse': [cx, cy, ea, eb], 'costado_px': h_px},

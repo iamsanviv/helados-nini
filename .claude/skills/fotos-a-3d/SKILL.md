@@ -64,11 +64,14 @@ No necesita recorte: trabaja sobre la foto completa.
    `revisar.png`: la elipse cian debe seguir el borde de la superficie y la curva magenta el fondo del costado.
 3. `python3 scripts/redondo.py foto.jpg salida/ --elipse ... --costado ... --nombre pastel` → tapa enderezada,
    costado desenrollado y `pastel.json` con `alto` (alto/diámetro) y el ángulo de cámara.
-4. Con `--relieve` genera además el mapa de lo que va encima, detectado por color: rojos/naranjas (tomate,
-   pimentón) suben en domo, verdes (hojas) poco, oscuros (salsas) casi nada.
-5. Visor: `visor.html?modo=cilindro&tapa=pastel-tapa.webp&lado=pastel-lado.webp&alto=0.165&relieve=pastel-relieve.png&domo=0.03&mango=-130&plato=filete`
-   (`domo`: curva de la superficie; `mango`: ángulo en grados del mango de un sartén u olla, 0 = frente;
-   `plato=filete`: plato blanco con filetes rojos, o `plato=%23hex` liso).
+4. Con `--relieve` genera además lo que va encima, detectado por color: las piezas rojas/naranjas (tomates
+   cherry, pimentón) salen en `-piezas.json` y el visor las arma como medias cerezas con su foto; verdes
+   (hojas) y oscuros (salsas) suben poco en `-relieve.png`.
+   El costado de atrás no es espejo: recorre la tira del frente corrida 40 % (ida y vuelta) y se funde a ±90°.
+5. Visor: `visor.html?modo=cilindro&tapa=pastel-tapa.webp&lado=pastel-lado.webp&alto=0.165&relieve=pastel-relieve.png&piezas=pastel-piezas.json&domo=0.03&mango=-130&plato=filete`
+   (`domo`: curva de la superficie; `cae`: cuánto sobresale la masa que cuelga, 0.022, sale de lo claro del
+   costado; `mango`: ángulo del mango de un sartén u olla, 0 = frente; `plato=filete` o `plato=%23hex`;
+   `exp`, `luz`, `ambiente`, `calido`: calibrar color contra la foto, ver sección 6).
 
 Cerca de los lados (±90°) el costado se ve de canto y la foto trae plato, servilleta o mango: por eso todo el
 contorno usa solo el frente bien visible (`--visible`, 66° por defecto; con 48° quedó limpio el pastel en
@@ -105,6 +108,10 @@ Devuelve `grupos` (frente, atrás, paredes) para poner otro material atrás (p. 
 - Tonos neutros con el verde igual o mayor que el rojo (cremas, quesos, masas) se ven oliva en los
   costados, que salen más oscuros: entibia un poco la textura (sube el rojo 2–3%).
 - `NeutralToneMapping`, exposición ~0.95, entorno `RoomEnvironment` suave, `roughness` ~0.5 (comida mate).
+- **Calibra midiendo**: compara el color mediano de una zona (p. ej. la masa) en el render y en la foto, misma
+  vista. Con NeutralToneMapping los tonos altos casi no responden a la exposición: hay que bajar exposición y
+  luces juntas. Pastel en sartén: `exp=0.6&luz=0.6&ambiente=0.7&calido=0` → masa (214,175,115) vs foto
+  (213,181,126). Esos son los valores por defecto del modo cilindro.
 
 ## 7. Llevarlo a un sitio
 

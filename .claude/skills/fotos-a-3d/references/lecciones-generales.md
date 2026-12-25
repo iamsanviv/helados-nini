@@ -30,6 +30,13 @@ Cada lección: qué se vio, la causa real y la solución. Agrega las nuevas al f
   trae lo que hay al lado (plato, servilleta, mango del sartén): usar solo el frente bien visible (±48–66°)
   para todo el contorno. La tapa de `CylinderGeometry` mapea UV como uv.x = ½+½·z/r, uv.y = ½+½·x/r: la
   textura de la tapa se genera girada a propósito (no es un error al verla en un visor de imágenes).
+- **Ingredientes con forma propia** (tomates cherry partidos): mejor como piezas aparte (media esfera con su
+  cara cortada arriba, UV proyectadas desde arriba) que como bulto del relieve. Tamaño ≈ 1.18 × el radio de su
+  mancha y alto ≈ 0.72 × radio; si quedan chicos, el tomate pintado alrededor se ve como sombra doble.
+- **Atrás distinto al frente**: el espejo repite las mismas manchas en el mismo sitio; usar la tira del frente
+  corrida (ida y vuelta para no tener cortes) y fundirla en los costados.
+- **Masa que cuelga**: el contorno sale de la foto del costado (claro = masa → sobresale; oscuro = recipiente
+  → pegado), con un canto redondeado arriba que empalma con la tapa.
 - **Ingredientes encima en relieve, por color**: el tomate se distingue de la masa tostada por el azul (tomate
   B < 90, masa tostada B 84–186), no por el rojo. Medir colores de muestra antes de fijar umbrales. Cerrar
   (dilatar y erosionar) para que cada pieza suba entera pese a semillas, brillo o salsa encima.
