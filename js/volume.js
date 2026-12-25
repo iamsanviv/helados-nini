@@ -44,7 +44,8 @@
   }
 
   // mask: Uint8Array (0–255) de MW×MH. Devuelve arreglos listos para una BufferGeometry.
-  function build(mask, MW, MH, G) {
+  // debug = true: además devuelve Lw (franja de la tapa) y zone (todo lo que queda del lado del palito), para revisar
+  function build(mask, MW, MH, G, debug) {
     const aspect = MW / MH, NPX = MW * MH;
     const A = new Float32Array(NPX), inside = new Uint8Array(NPX);
     for (let i = 0; i < NPX; i++) {
@@ -68,6 +69,7 @@
     const Lw = new Float32Array(NPX);
     let lid = null; // [x, y, giro, ancho, alto, fondo] de la placa, en unidades del modelo
     const Nk = new Float32Array(NPX);
+    let zone = null;
     {
       let cx = 0, cy = 0, cn = 0, sx = 0, sy = 0, sn = 0;
       const core = new Uint8Array(NPX);
@@ -137,6 +139,7 @@
             }
           }
           if (cut) D = edt(inside, MW, MH);
+          if (debug) { zone = new Uint8Array(NPX); for (let i = 0; i < NPX; i++) if (((i % MW) - cx) * ax + (((i / MW) | 0) - cy) * ay > hi - 0.5) zone[i] = 1; }
           // base del palito (justo encima de la tapa): sus cantos toman el color del palito, no el del sabor de abajo
           for (let i = 0; i < NPX; i++) if (inside[i] && T[i] > hi - 2 * sc && T[i] <= hi + 45 * sc) Nk[i] = 1;
           // mismo grosor para todas, apoyada en el borde donde nace el palito
@@ -292,7 +295,7 @@
         normal[o] = x / l; normal[o + 1] = y / l; normal[o + 2] = z / l;
       }
     }
-    return { pos, uv, normal, index: new Uint32Array(index), aspect, lid };
+    return debug ? { pos, uv, normal, index: new Uint32Array(index), aspect, lid, Lw, zone } : { pos, uv, normal, index: new Uint32Array(index), aspect, lid };
   }
 
   root.NiniVolume = { build };
