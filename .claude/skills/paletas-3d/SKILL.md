@@ -115,4 +115,5 @@ Al cerrar cada corrección del 3D, **agrega una entrada a `references/lecciones.
 (con sus palabras), la causa real que mediste, qué cambiaste y cómo lo verificaste. Si la lección cambia el
 método (no solo un caso), actualiza también la sección correspondiente de este archivo. Si creas una
 herramienta útil, guárdala en `scripts/` y nómbrala aquí. Sube la skill al repositorio con el resto del
-cambio.
+cambio. Lo que sirva para cualquier plato o producto (no solo paletas) llévalo también a la skill general
+`fotos-a-3d` (`references/lecciones-generales.md`).
