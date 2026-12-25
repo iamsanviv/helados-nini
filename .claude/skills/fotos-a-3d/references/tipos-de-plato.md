@@ -34,7 +34,7 @@ puede girar a ver de lado.
 
 | Tipo | Medidas de la prueba | Notas |
 |---|---|---|
-| Pastel/pie en sartén de hierro (foto 1598×2000, cámara ≈25°) | elipse 800,1160,792,340 · costado 236 px · `--visible 48` · alto 0.165 | La masa que cae sobre el sartén se ve bien en el costado. Tomates y rúgula quedan pintados en la tapa |
+| Pastel/pie en sartén de hierro (foto 1598×2000, cámara ≈25°) | elipse 800,1160,792,340 · costado 236 px · `--visible 48` · alto 0.165 · `--relieve` · domo 0.03 · relieveAlto 0.035 · mango −130 · plato=filete | La masa que cae sobre el sartén se ve bien en el costado. Tomates suben en domo; rúgula y balsámico apenas |
 
 Sirve igual para tortas, cheesecakes, pizzas en molde, bowls (la boca del bowl es la elipse), tartas, flanes.
 Si el costado no es recto (bowl que se abre, torta con base más ancha), el cilindro es una aproximación:

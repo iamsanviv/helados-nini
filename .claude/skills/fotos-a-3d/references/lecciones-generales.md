@@ -30,6 +30,13 @@ Cada lección: qué se vio, la causa real y la solución. Agrega las nuevas al f
   trae lo que hay al lado (plato, servilleta, mango del sartén): usar solo el frente bien visible (±48–66°)
   para todo el contorno. La tapa de `CylinderGeometry` mapea UV como uv.x = ½+½·z/r, uv.y = ½+½·x/r: la
   textura de la tapa se genera girada a propósito (no es un error al verla en un visor de imágenes).
+- **Ingredientes encima en relieve, por color**: el tomate se distingue de la masa tostada por el azul (tomate
+  B < 90, masa tostada B 84–186), no por el rojo. Medir colores de muestra antes de fijar umbrales. Cerrar
+  (dilatar y erosionar) para que cada pieza suba entera pese a semillas, brillo o salsa encima.
+- **Malla propia**: si las caras salen invisibles y se ve lo de atrás, el orden de los triángulos está al
+  revés. Lee los mapas de relieve con interpolación bilineal o salen picos.
+- **Encuadre**: escala según lo más ancho de la escena (plato, mango), no solo el objeto, para que quepa en el
+  celular.
 - **Vista inicial**: un redondo visto de canto (rx = 0) no se entiende; abrir con la cámara a ~25° como en la
   foto, y escalar para que quepa a lo ancho en el celular.
 

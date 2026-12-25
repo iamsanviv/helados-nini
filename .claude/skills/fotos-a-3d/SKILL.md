@@ -64,7 +64,11 @@ No necesita recorte: trabaja sobre la foto completa.
    `revisar.png`: la elipse cian debe seguir el borde de la superficie y la curva magenta el fondo del costado.
 3. `python3 scripts/redondo.py foto.jpg salida/ --elipse ... --costado ... --nombre pastel` → tapa enderezada,
    costado desenrollado y `pastel.json` con `alto` (alto/diámetro) y el ángulo de cámara.
-4. Visor: `visor.html?modo=cilindro&tapa=pastel-tapa.webp&lado=pastel-lado.webp&alto=0.165&plato=%23f3f1ec`.
+4. Con `--relieve` genera además el mapa de lo que va encima, detectado por color: rojos/naranjas (tomate,
+   pimentón) suben en domo, verdes (hojas) poco, oscuros (salsas) casi nada.
+5. Visor: `visor.html?modo=cilindro&tapa=pastel-tapa.webp&lado=pastel-lado.webp&alto=0.165&relieve=pastel-relieve.png&domo=0.03&mango=-130&plato=filete`
+   (`domo`: curva de la superficie; `mango`: ángulo en grados del mango de un sartén u olla, 0 = frente;
+   `plato=filete`: plato blanco con filetes rojos, o `plato=%23hex` liso).
 
 Cerca de los lados (±90°) el costado se ve de canto y la foto trae plato, servilleta o mango: por eso todo el
 contorno usa solo el frente bien visible (`--visible`, 66° por defecto; con 48° quedó limpio el pastel en

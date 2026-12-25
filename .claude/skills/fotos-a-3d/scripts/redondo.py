@@ -11,7 +11,8 @@ Uso:
   2) Generar:  python3 redondo.py foto.jpg salida/ --elipse ... --costado ... [--nombre pastel]
      → <nombre>-tapa.webp (vista desde arriba, para la tapa del cilindro de Three.js),
        <nombre>-lado.webp (costado desenrollado, columna 0 = frente), <nombre>.json (alto relativo, ángulo).
-  Visor: visor.html?modo=cilindro&tapa=<nombre>-tapa.webp&lado=<nombre>-lado.webp&alto=<alto>&rx=25
+  Visor: visor.html?modo=cilindro&tapa=<nombre>-tapa.webp&lado=<nombre>-lado.webp&alto=<alto>
+         [&relieve=<nombre>-relieve.png&domo=0.03&mango=-130&plato=filete]   (--relieve genera el mapa)
 
 Supone perspectiva suave (foto tomada a cierta distancia). Lo que sobresale encima (tomates, hojas) queda
 pintado sobre la tapa. El ajuste de la elipse se hace a ojo con revisar.png (o midiendo en la foto).
@@ -27,6 +28,7 @@ ap.add_argument('--costado', type=float, required=True, help='alto visible del c
 ap.add_argument('--nombre', default='plato'); ap.add_argument('--tam', type=int, default=1024)
 ap.add_argument('--solo-revisar', action='store_true')
 ap.add_argument('--visible', type=float, default=66, help='grados del frente del costado que se usan para todo el contorno (66)')
+ap.add_argument('--relieve', action='store_true', help='mapa de relieve de lo que va encima (tomates, hojas, salsas) para que sobresalga')
 a = ap.parse_args()
 cx, cy, ea, eb = map(float, a.elipse.split(','))
 os.makedirs(a.salida, exist_ok=True)
@@ -66,6 +68,28 @@ PX = cx + ea * np.sin(phi)[None, :] + 0 * v[:, None]
 PY = cy + eb * np.cos(phi)[None, :] + v[:, None] * h_px
 lado = bilinear(PX, PY)
 Image.fromarray(lado.clip(0, 255).astype('uint8')).save(os.path.join(a.salida, f'{a.nombre}-lado.webp'), quality=90)
+if a.relieve:
+    # Lo que va encima, detectado por color sobre la tapa enderezada. Cada tipo sube distinto:
+    # rojos/naranjas (tomate, pimentón) en domo alto; verdes (hojas) poco; oscuros (salsas, balsámico) casi nada.
+    from PIL import ImageFilter
+    T = tapa; Rr, Gg, Bb = T[..., 0], T[..., 1], T[..., 2]; L = T.mean(2)
+    disco = rr <= 0.985
+    rojo = disco & (Rr - Bb > 135) & (Rr - Gg > 55) & (Bb < 90)   # tomate: casi sin azul (la masa tostada sí tiene)
+    verde = disco & (Gg > Rr + 8) & (Gg > Bb + 25)
+    oscuro = disco & (L < 75) & ~rojo
+    def limpio(m, k=5): return np.array(Image.fromarray((m * 255).astype('uint8')).filter(ImageFilter.MedianFilter(k))) > 127
+    def domo(m, radio):   # sube desde el borde de cada pieza (erosiones sucesivas ≈ distancia al borde)
+        d = np.zeros(m.shape, np.float32); cur = Image.fromarray((m * 255).astype('uint8'))
+        for i in range(1, radio + 1):
+            cur = cur.filter(ImageFilter.MinFilter(3)); d[np.array(cur) > 127] = i
+        return np.sqrt(d / radio)
+    rojo, verde, oscuro = limpio(rojo, 7), limpio(verde, 3), limpio(oscuro, 5)
+    # cierre: cada pieza roja entera aunque tenga semillas, brillo o salsa encima
+    rojo = np.array(Image.fromarray((rojo * 255).astype('uint8')).filter(ImageFilter.MaxFilter(13)).filter(ImageFilter.MinFilter(13))) > 127
+    alt = np.maximum.reduce([domo(rojo, 22) * 1.0, verde * 0.28, oscuro * 0.08]).astype(np.float32)
+    alt = np.array(Image.fromarray((alt * 255).astype('uint8')).filter(ImageFilter.GaussianBlur(3)))
+    Image.fromarray(alt).resize((512, 512), Image.LANCZOS).save(os.path.join(a.salida, f'{a.nombre}-relieve.png'))
+    print(f'relieve: rojos {100 * rojo.mean():.1f}% · verdes {100 * verde.mean():.1f}% · oscuros {100 * oscuro.mean():.1f}% de la tapa')
 alto = (h_px / math.cos(theta)) / (2 * ea)                  # alto real / diámetro
 json.dump({'alto': round(alto, 4), 'angulo_camara': round(math.degrees(theta), 1), 'elipse': [cx, cy, ea, eb], 'costado_px': h_px},
           open(os.path.join(a.salida, f'{a.nombre}.json'), 'w'), ensure_ascii=False, indent=1)
