@@ -31,6 +31,10 @@ la técnica cambia por completo.
 
 ## 2. Qué fotos pedir
 
+Pídelas **antes** de construir y di qué resultado esperar con lo que hay: con una foto en ángulo y fondo
+cargado el 3D sale aproximado y poco convincente, aunque la técnica funcione.
+
+
 - Fondo liso y que contraste; luz difusa (sin flash); objeto completo en el cuadro, sin cortar bordes.
 - Misma distancia, altura y ángulo para toda la colección (así salen del mismo tamaño).
 - De frente: cámara a la altura del centro del objeto, sin inclinar. Desde arriba: cámara perpendicular.

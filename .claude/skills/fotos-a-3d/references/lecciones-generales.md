@@ -4,6 +4,11 @@ Cada lección: qué se vio, la causa real y la solución. Agrega las nuevas al f
 
 ## Cómo trabajar
 
+- **Una sola foto en ángulo con fondo cargado da un resultado pobre, aunque técnicamente funcione** (pastel en
+  sartén, dic. 2026: tras varias rondas de ajustes la persona dijo "no me gustó en lo absoluto"). Antes de
+  construir, avisa qué calidad se puede esperar con esa foto y pide mejores fotos de entrada (ver SKILL.md §2):
+  es más barato que iterar sobre una foto que no da.
+
 - **Mide antes de corregir.** El síntoma engaña: valores RGB de la zona, la máscara, qué parte de la malla es
   (cara delantera, trasera, pared, pieza aparte). Corregir a ciegas generó varias rondas de ida y vuelta.
 - **Revisa girado, no de frente.** De frente casi todo se ve bien; los reportes llegan con el objeto girado.
